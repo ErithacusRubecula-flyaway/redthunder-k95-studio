@@ -149,7 +149,7 @@ The studio listens on `127.0.0.1` only. For devices on your network start it wit
 Requirements: Windows 10/11, Python 3.10+, the K95 connected by USB cable (or the 2.4 GHz dongle for lighting only). Close the stock `OemDrv.exe` first so the two programs do not compete for the device.
 
 ```powershell
-git clone https://github.com/felixklostermann-afk/redthunder-k95-studio.git
+git clone https://github.com/ErithacusRubecula/redthunder-k95-studio.git
 cd redthunder-k95-studio
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt

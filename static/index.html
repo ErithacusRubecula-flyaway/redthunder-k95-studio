@@ -315,26 +315,29 @@
       </div>
     </div>
 
-    <!-- ZERO-LOADING DISPLAY STUDIO (ANIMATED HARDWARE GIFS + STATIC DESIGNS) -->
+    <!-- ZERO-LOADING DISPLAY STUDIO (ANIMATED HARDWARE GIFS + STATIC DESIGNS + SYSTEM MONITOR) -->
     <div class="card">
       <div class="card-title">
-        <span data-i18n="studio_title">✨ Display Studio — Einmal laden, endlos &amp; kabellos nutzen</span>
-        <span id="uploadStateBadge" style="font-size:12px;color:var(--muted);">Bereit</span>
+        <span data-i18n="studio_title">✨ Display Studio — Hardware-GIFs, Statisch &amp; System-Monitor</span>
+        <span id="liveStatsPill" style="font-size:12px;color:var(--accent);font-weight:600;">CPU —% • RAM —% • GPU —%</span>
       </div>
       <p class="sub" data-i18n="studio_hint">
-        Wähle eine flüssige Hardware-GIF-Animation oder ein ruhiges statisches Design. Du überträgst es einmalig per USB — danach spielt deine Tastatur es komplett autark aus dem Flash ab (auch über 2,4 GHz &amp; Bluetooth), ohne jemals wieder „Loading %“ anzuzeigen.
+        Animierte Hardware-GIFs &amp; statische Designs werden einmalig per USB geladen und laufen danach endlos &amp; kabellos ohne „Loading %“. Unter „📊 System-Monitor“ findest du zusätzlich alle Live-Anzeigen für CPU (16-Core), RTX-GPU &amp; RAM.
       </p>
 
       <!-- PERSONALIZATION BAR -->
       <div class="row" style="padding:12px 14px;background:var(--surface-2);border-radius:10px;border:1px solid var(--border);justify-content:space-between;gap:12px;">
         <div class="row" style="gap:10px;">
-          <input type="text" id="studioTitle" value="K95 STUDIO" maxlength="18" placeholder="Titel" style="width:140px;">
-          <input type="text" id="studioSubtitle" value="CALM WORKSPACE" maxlength="28" placeholder="Untertitel" style="width:170px;">
+          <input type="text" id="studioTitle" value="K95 STUDIO" maxlength="18" placeholder="Titel" style="width:135px;">
+          <input type="text" id="studioSubtitle" value="CALM WORKSPACE" maxlength="28" placeholder="Untertitel" style="width:160px;">
           <select id="studioFrames" title="Frames für Animationen">
             <option value="6">6 Frames (~54s einmalig)</option>
             <option value="8" selected>8 Frames (~72s einmalig)</option>
             <option value="12">12 Frames (~108s, extra smooth)</option>
           </select>
+          <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;color:var(--muted);">
+            <input type="checkbox" id="optSysPct" checked> %
+          </label>
         </div>
         <div class="row" style="gap:10px;">
           <div class="tone-dots" id="displayAccents"></div>
@@ -343,13 +346,38 @@
         </div>
       </div>
 
-      <div class="row" id="studioFilterBar">
-        <button class="btn primary" data-kind="all" data-i18n="flt_all">Alle (10)</button>
-        <button class="btn" data-kind="animated" data-i18n="flt_anim">✨ Animierte Hardware-GIFs (6)</button>
-        <button class="btn" data-kind="static" data-i18n="flt_stat">🖼️ Statische Clean-Designs (4)</button>
+      <div class="row" style="justify-content:space-between;">
+        <div class="row" id="studioFilterBar">
+          <button class="btn primary" data-kind="all" data-i18n="flt_all">Alle</button>
+          <button class="btn" data-kind="animated" data-i18n="flt_anim">✨ Animierte Hardware-GIFs (6)</button>
+          <button class="btn" data-kind="static" data-i18n="flt_stat">🖼️ Statische Designs (4)</button>
+          <button class="btn" data-kind="telemetry" data-i18n="flt_sys">📊 System-Monitor (CPU / GPU / RAM)</button>
+        </div>
+        <span id="uploadStateBadge" style="font-size:12px;color:var(--muted);">Bereit</span>
       </div>
 
       <div id="studioGallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:14px;"></div>
+
+      <details style="margin-top:4px;">
+        <summary data-i18n="opt_auto_summary">Optional: Automatischer System-Monitor-Push (Hinweis: zeigt ~9 Sek. „Loading %“ pro Update)</summary>
+        <div class="row" style="margin-top:12px;justify-content:space-between;padding:10px 12px;background:var(--surface-2);border-radius:8px;">
+          <div class="row">
+            <select id="selAutoSysTheme">
+              <option value="studio_minimal">Studio Full-Bleed (Uhr + CPU + RAM)</option>
+              <option value="gaming_hud">Gaming HUD (RTX GPU + Temp + CPU)</option>
+              <option value="cpu_cores_single">CPU 16-Core Matrix</option>
+              <option value="sparkline_live">Live Sparkline (CPU + RAM Verlauf)</option>
+            </select>
+            <select id="selAutoSysInt">
+              <option value="60" selected>alle 60 Sek.</option>
+              <option value="120">alle 2 Min.</option>
+              <option value="300">alle 5 Min.</option>
+            </select>
+            <button class="btn" id="btnToggleSysAuto">▶ Optionalen Auto-Push starten</button>
+          </div>
+          <span id="sysAutoBadge" style="font-size:12px;color:var(--muted);">Aus (empfohlen)</span>
+        </div>
+      </details>
     </div>
 
     <!-- CUSTOM IMAGE / GIF UPLOADER WITH LIVE 240x135 PREVIEW -->
@@ -724,12 +752,14 @@ const I18N = {
     mat_r1: 'Beleuchtung, Zonen, Sleep & Debounce',
     mat_r2: 'Uhrzeit-Sync (nativer Uhr-Modus, 0x0B)',
     mat_r3: 'Eigenes Design / Animiertes Hardware-GIF',
-    studio_title: '✨ Display Studio — Einmal laden, endlos & kabellos nutzen',
-    studio_hint: 'Wähle eine flüssige Hardware-GIF-Animation oder ein ruhiges statisches Design. Du überträgst es einmalig per USB — danach spielt deine Tastatur es komplett autark aus dem Flash ab (auch über 2,4 GHz & Bluetooth), ohne jemals wieder „Loading %“ anzuzeigen.',
+    studio_title: '✨ Display Studio — Hardware-GIFs, Statisch & System-Monitor',
+    studio_hint: 'Animierte Hardware-GIFs & statische Designs werden einmalig per USB geladen und laufen danach endlos & kabellos ohne „Loading %“. Unter „📊 System-Monitor“ findest du zusätzlich alle Live-Anzeigen für CPU (16-Core), RTX-GPU & RAM.',
     refresh_prev: '↻ Vorschau',
-    flt_all: 'Alle (10)',
+    flt_all: 'Alle',
     flt_anim: '✨ Animierte Hardware-GIFs (6)',
-    flt_stat: '🖼️ Statische Clean-Designs (4)',
+    flt_stat: '🖼️ Statische Designs (4)',
+    flt_sys: '📊 System-Monitor (CPU / GPU / RAM)',
+    opt_auto_summary: 'Optional: Automatischer System-Monitor-Push (Hinweis: zeigt ~9 Sek. „Loading %“ pro Update)',
     custom_title: '📁 Eigenes Bild oder animiertes GIF hochladen (PNG / JPG / WEBP / GIF)',
     drop_hint: 'Bild oder GIF hier reinziehen oder klicken',
     upload_custom: '📤 Einmalig aufs Display laden',
@@ -750,12 +780,14 @@ const I18N = {
     mat_r1: 'Lighting, Zones, Sleep & Debounce',
     mat_r2: 'Clock Sync (Native Clock Mode, 0x0B)',
     mat_r3: 'Custom Static Image / Animated Hardware GIF',
-    studio_title: '✨ Display Studio — Upload Once, Loop Forever Wirelessly',
-    studio_hint: 'Pick a smooth animated Hardware GIF or a calm static design. Upload it ONCE over USB — afterwards your keyboard plays it autonomously from onboard Flash (even on 2.4 GHz & Bluetooth) with ZERO loading screens.',
+    studio_title: '✨ Display Studio — Hardware GIFs, Static & System Monitor',
+    studio_hint: 'Animated Hardware GIFs & static designs upload once via USB and loop wirelessly with ZERO loading screens. Under "📊 System Monitor" you also get live CPU (16-Core), GPU & RAM dashboards.',
     refresh_prev: '↻ Preview',
-    flt_all: 'All (10)',
+    flt_all: 'All',
     flt_anim: '✨ Animated Hardware GIFs (6)',
-    flt_stat: '🖼️ Static Clean Designs (4)',
+    flt_stat: '🖼️ Static Designs (4)',
+    flt_sys: '📊 System Monitor (CPU / GPU / RAM)',
+    opt_auto_summary: 'Optional: Periodic System Monitor Auto-Push (Note: triggers ~9s "Loading %" screen per update)',
     custom_title: '📁 Upload Custom Image or Animated GIF (PNG / JPG / WEBP / GIF)',
     drop_hint: 'Drag & drop image or GIF here, or click to browse',
     upload_custom: '📤 Upload Once to Display',
@@ -785,7 +817,9 @@ const DISP_ACCENTS = [
   { name: 'Purpur',          hex: '#a855f7' },
 ];
 let cachedStudioDesigns = [];
+let cachedTelemetryDesigns = [];
 let activeStudioFilter = 'all';
+let sysAutoActive = false;
 
 document.querySelectorAll('#studioFilterBar button').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -823,14 +857,20 @@ function getStudioOptions() {
 function renderStudioGallery() {
   const gal = document.getElementById('studioGallery');
   gal.innerHTML = '';
-  cachedStudioDesigns
+  const allItems = [...cachedStudioDesigns, ...cachedTelemetryDesigns];
+  allItems
     .filter(item => activeStudioFilter === 'all' || item.kind === activeStudioFilter)
     .forEach(item => {
       const name = curLang === 'en' ? item.name_en : item.name_de;
       const desc = curLang === 'en' ? item.desc_en : item.desc_de;
-      const badge = item.kind === 'animated'
-        ? (curLang === 'en' ? `✨ ${item.actual_frames} Frames • ~${item.est_upload_sec}s once` : `✨ ${item.actual_frames} Frames • ~${item.est_upload_sec}s einmalig`)
-        : (curLang === 'en' ? `🖼️ Static • ~9s once` : `🖼️ Statisch • ~9s einmalig`);
+      let badge;
+      if (item.kind === 'animated') {
+        badge = curLang === 'en' ? `✨ ${item.actual_frames} Frames • ~${item.est_upload_sec}s once` : `✨ ${item.actual_frames} Frames • ~${item.est_upload_sec}s einmalig`;
+      } else if (item.kind === 'telemetry') {
+        badge = curLang === 'en' ? `📊 Live Snapshot • ~9s` : `📊 Live-Snapshot • ~9s`;
+      } else {
+        badge = curLang === 'en' ? `🖼️ Static • ~9s once` : `🖼️ Statisch • ~9s einmalig`;
+      }
 
       const card = document.createElement('div');
       card.className = 'preset-card';
@@ -853,21 +893,38 @@ function renderStudioGallery() {
       const btn = document.createElement('button');
       btn.className = 'btn primary';
       btn.style.width = '100%';
-      btn.textContent = curLang === 'en' ? '📤 Upload Once to Display' : '📤 Einmalig aufs Display laden';
+      btn.textContent = item.kind === 'telemetry'
+        ? (curLang === 'en' ? '📤 Send Live Snapshot (~9s)' : '📤 Live-Snapshot senden (~9s)')
+        : (curLang === 'en' ? '📤 Upload Once to Display' : '📤 Einmalig aufs Display laden');
       btn.addEventListener('click', async () => {
         btn.disabled = true;
         document.getElementById('uploadStateBadge').textContent = curLang === 'en'
           ? `Uploading ${name} (~${item.est_upload_sec}s)…`
           : `Übertrage ${name} (~${item.est_upload_sec}s)…`;
-        toast(`📤 ${name} (~${item.est_upload_sec}s einmalig — danach 0× Loading)…`);
+        toast(`📤 ${name} (~${item.est_upload_sec}s)…`);
         try {
-          const r = await api('/api/display/upload-studio', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ design_id: item.id, ...getStudioOptions() }),
-          });
-          document.getElementById('uploadStateBadge').textContent = `✅ ${name} (${r.frames}F)`;
-          toast(`✅ ${name} im Display-Flash gespeichert! Läuft ab jetzt ohne Loading (auch kabellos).`);
+          if (item.kind === 'telemetry') {
+            await api('/api/display/push-telemetry', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({
+                theme_id: item.id,
+                layer: item.layer || 0,
+                accent: document.getElementById('dispAccent').value,
+                show_pct: document.getElementById('optSysPct').checked,
+              }),
+            });
+            document.getElementById('uploadStateBadge').textContent = `✅ ${name} (Snapshot)`;
+            toast(`✅ ${name} aufs Display übertragen!`);
+          } else {
+            const r = await api('/api/display/upload-studio', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({ design_id: item.id, ...getStudioOptions() }),
+            });
+            document.getElementById('uploadStateBadge').textContent = `✅ ${name} (${r.frames}F)`;
+            toast(`✅ ${name} im Display-Flash gespeichert! Läuft ab jetzt ohne Loading.`);
+          }
         } catch (e) {
           document.getElementById('uploadStateBadge').textContent = 'Fehler';
           toast('Display-Fehler: ' + e.message);
@@ -880,6 +937,26 @@ function renderStudioGallery() {
     });
 }
 
+async function refreshTelemetryPreviews() {
+  try {
+    const t = await api('/api/display/telemetry-previews', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        accent: document.getElementById('dispAccent').value,
+        show_pct: document.getElementById('optSysPct').checked,
+      }),
+    });
+    const s = t.stats;
+    if (s) {
+      document.getElementById('liveStatsPill').textContent =
+        `Live: ${s.time_hm} • CPU ${s.cpu_pct}% (${(s.cpu_cores||[]).length}C) • RAM ${s.ram_pct}% (${s.ram_used_gb}/${s.ram_total_gb}G) • GPU ${s.gpu_pct}% (${s.gpu_temp}°C)`;
+    }
+    cachedTelemetryDesigns = t.designs || [];
+    renderStudioGallery();
+  } catch (e) { console.error(e); }
+}
+
 async function refreshDisplayPreviews() {
   try {
     const d = await api('/api/display/studio-previews', {
@@ -888,15 +965,46 @@ async function refreshDisplayPreviews() {
       body: JSON.stringify(getStudioOptions()),
     });
     cachedStudioDesigns = d.designs || [];
-    renderStudioGallery();
+    await refreshTelemetryPreviews();
   } catch (e) { console.error(e); }
 }
 
 document.getElementById('btnRefreshStudio').addEventListener('click', refreshDisplayPreviews);
-['dispAccent', 'studioFrames'].forEach(id => document.getElementById(id).addEventListener('change', refreshDisplayPreviews));
+['dispAccent', 'studioFrames', 'optSysPct'].forEach(id => document.getElementById(id).addEventListener('change', refreshDisplayPreviews));
 
-// Lightweight 4s hot-plug status polling (no heavy preview re-renders)
-setInterval(() => { refreshStatus(); }, 4000);
+// Optional periodic System-Monitor Auto-Push (OFF by default)
+document.getElementById('btnToggleSysAuto').addEventListener('click', async () => {
+  sysAutoActive = !sysAutoActive;
+  const theme_id = document.getElementById('selAutoSysTheme').value;
+  const interval_sec = parseInt(document.getElementById('selAutoSysInt').value) || 60;
+  try {
+    await api('/api/display/telemetry-auto', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        enabled: sysAutoActive,
+        theme_id,
+        layer: theme_id === 'gaming_hud' ? 2 : 0,
+        interval_sec,
+        accent: document.getElementById('dispAccent').value,
+        show_pct: document.getElementById('optSysPct').checked,
+      }),
+    });
+    const btn = document.getElementById('btnToggleSysAuto');
+    btn.textContent = sysAutoActive ? '⏹ Auto-Push stoppen' : '▶ Optionalen Auto-Push starten';
+    btn.classList.toggle('danger', sysAutoActive);
+    document.getElementById('sysAutoBadge').textContent = sysAutoActive ? `Aktiv (alle ${interval_sec}s)` : 'Aus (empfohlen)';
+    toast(sysAutoActive ? `System-Monitor Auto-Push gestartet (alle ${interval_sec}s)` : 'Auto-Push gestoppt');
+  } catch (e) { sysAutoActive = !sysAutoActive; toast('Fehler: ' + e.message); }
+});
+
+// Lightweight 4s hot-plug status + live telemetry update when viewing System Monitor
+setInterval(() => {
+  refreshStatus();
+  if (!document.getElementById('tab-display').classList.contains('hidden') && (activeStudioFilter === 'telemetry' || activeStudioFilter === 'all')) {
+    refreshTelemetryPreviews();
+  }
+}, 4000);
 
 // Custom Image / GIF Uploader with Live 240x135 Preview
 const dz = document.getElementById('dropzone');

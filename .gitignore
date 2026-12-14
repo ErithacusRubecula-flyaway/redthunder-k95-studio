@@ -12,7 +12,6 @@ favorites.json
 
 # Legacy / scratch reverse-engineering scripts
 k95_driver.py
-display_themes.py
 probe_readonly.py
 probe_wireless.py
 LEARNINGS.md

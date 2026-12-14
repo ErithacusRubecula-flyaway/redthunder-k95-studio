@@ -8,10 +8,12 @@ Display architecture (zero-loading philosophy):
   that then play locally forever on USB, 2.4 GHz AND Bluetooth.
 - Silent clock sync (cmd 0x0B) over BOTH USB Wired & 2.4 GHz with zero loading screen.
 """
+import base64
 import datetime
 import io
 import json
 import os
+import threading
 from typing import Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -26,6 +28,7 @@ from display_studio import (
     frames_to_gif_data_url,
     render_studio_frames,
 )
+from display_themes import SystemTelemetry, THEMES as TELEMETRY_THEMES, render_dashboard
 from k95_core import HW_LED_MODES, K95Core, LIGHT_HW, MAX_SCREEN_FRAMES
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -38,7 +41,66 @@ os.makedirs(BACKUPS_DIR, exist_ok=True)
 
 app = FastAPI(title="K95 Studio")
 core = K95Core()
+telemetry = SystemTelemetry(history_len=28)
 upload_state = {"uploading": False, "last_design": "", "last_time": "", "last_clock_sync": ""}
+
+
+def _png_data_url(img: Image.Image) -> str:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+class OptionalTelemetryAutoPush:
+    """Optional background snapshot pusher for System-Monitor themes (OFF by default)."""
+    def __init__(self):
+        self.enabled = False
+        self.theme_id = "studio_minimal"
+        self.layer = 0
+        self.interval_sec = 60
+        self.accent = "#e8d5b7"
+        self.show_pct = True
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+
+    def configure(self, enabled: bool, theme_id: str, layer: int, interval_sec: int, accent: str, show_pct: bool):
+        self.theme_id = theme_id
+        self.layer = layer
+        self.interval_sec = max(30, min(600, int(interval_sec)))
+        self.accent = accent
+        self.show_pct = show_pct
+        if enabled and not self.enabled:
+            self.enabled = True
+            self._stop.clear()
+            self._thread = threading.Thread(target=self._loop, daemon=True)
+            self._thread.start()
+        elif not enabled and self.enabled:
+            self.enabled = False
+            self._stop.set()
+
+    def _loop(self):
+        while not self._stop.is_set():
+            try:
+                if not upload_state["uploading"]:
+                    upload_state["uploading"] = True
+                    try:
+                        st = telemetry.sample()
+                        im = render_dashboard(
+                            self.theme_id, st,
+                            accent=self.accent, show_clock=True, show_cpu=True, show_ram=True,
+                            show_pct=self.show_pct, layer=self.layer,
+                        )
+                        core.upload_display_images([im], delay_ms=500, gif_idx=0)
+                        upload_state["last_design"] = self.theme_id
+                        upload_state["last_time"] = datetime.datetime.now().strftime("%H:%M:%S")
+                    finally:
+                        upload_state["uploading"] = False
+            except Exception:
+                pass
+            self._stop.wait(self.interval_sec)
+
+
+telemetry_auto = OptionalTelemetryAutoPush()
 
 CALM_PRESETS = [
     {
@@ -180,6 +242,27 @@ class StudioUploadReq(BaseModel):
     delay_ms: Optional[int] = None
 
 
+class TelemetryPreviewReq(BaseModel):
+    accent: str = "#e8d5b7"
+    show_pct: bool = True
+
+
+class TelemetryPushReq(BaseModel):
+    theme_id: str = "studio_minimal"
+    layer: int = 0
+    accent: str = "#e8d5b7"
+    show_pct: bool = True
+
+
+class TelemetryAutoReq(BaseModel):
+    enabled: bool = False
+    theme_id: str = "studio_minimal"
+    layer: int = 0
+    interval_sec: int = 60
+    accent: str = "#e8d5b7"
+    show_pct: bool = True
+
+
 # ---------- Routes ----------
 
 @app.get("/")
@@ -205,6 +288,7 @@ def api_init():
 
 @app.get("/api/status")
 def api_status(prefer: str = "auto"):
+    stats = telemetry.sample()
     try:
         if core.transport is None:
             core.connect(prefer=prefer)
@@ -228,6 +312,8 @@ def api_status(prefer: str = "auto"):
             "can_sync_clock": core.transport in ("wired", "wireless"),
             "backups": sorted(os.listdir(BACKUPS_DIR)),
             "upload_state": upload_state,
+            "telemetry": stats,
+            "telemetry_auto": {"enabled": telemetry_auto.enabled, "interval_sec": telemetry_auto.interval_sec, "theme_id": telemetry_auto.theme_id},
         }
     except Exception as e:
         core.close()
@@ -238,6 +324,8 @@ def api_status(prefer: str = "auto"):
             "can_upload_display": False,
             "can_sync_clock": False,
             "upload_state": upload_state,
+            "telemetry": stats,
+            "telemetry_auto": {"enabled": telemetry_auto.enabled, "interval_sec": telemetry_auto.interval_sec, "theme_id": telemetry_auto.theme_id},
         }
 
 
@@ -378,11 +466,75 @@ def api_display_sync_time():
     """Silent clock sync (cmd 0x0B) — works on BOTH USB Wired and 2.4 GHz without Loading screen!"""
     try:
         ensure_connected()
-        core.sync_screen_time_stats(cpu_pct=0, ram_pct=0, vol_pct=50)
+        st = telemetry.sample()
+        core.sync_screen_time_stats(cpu_pct=st["cpu_pct"], ram_pct=st["ram_pct"], vol_pct=50)
         upload_state["last_clock_sync"] = datetime.datetime.now().strftime("%H:%M:%S")
         return {"ok": True, "transport": core.transport, "synced_at": upload_state["last_clock_sync"]}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/display/telemetry-previews")
+def api_display_telemetry_previews(req: TelemetryPreviewReq):
+    """Render live CPU / 16-Core / GPU / RAM 240x135 System-Monitor cards."""
+    stats = telemetry.sample()
+    items = []
+    for t in TELEMETRY_THEMES:
+        # Pick the most expressive layer (e.g. High-Load GPU/CPU layer for gaming_hud)
+        default_lyr = 2 if t["id"] == "gaming_hud" else 0
+        im = render_dashboard(
+            t["id"], stats,
+            accent=req.accent, show_clock=True, show_cpu=True, show_ram=True,
+            show_pct=req.show_pct, layer=default_lyr,
+        )
+        items.append({
+            "id": t["id"],
+            "kind": "telemetry",
+            "layer": default_lyr,
+            "name_de": t["name"],
+            "name_en": t["name"],
+            "desc_de": t["desc"],
+            "desc_en": t["desc"],
+            "actual_frames": 1,
+            "est_upload_sec": 9,
+            "preview": _png_data_url(im),
+        })
+    return {"stats": stats, "designs": items}
+
+
+@app.post("/api/display/push-telemetry")
+def api_display_push_telemetry(req: TelemetryPushReq):
+    if upload_state["uploading"]:
+        raise HTTPException(status_code=409, detail="Ein Display-Upload läuft bereits.")
+    upload_state["uploading"] = True
+    try:
+        stats = telemetry.sample()
+        im = render_dashboard(
+            req.theme_id, stats,
+            accent=req.accent, show_clock=True, show_cpu=True, show_ram=True,
+            show_pct=req.show_pct, layer=req.layer,
+        )
+        core.upload_display_images([im], delay_ms=500, gif_idx=0)
+        upload_state["last_design"] = req.theme_id
+        upload_state["last_time"] = datetime.datetime.now().strftime("%H:%M:%S")
+        return {"ok": True, "stats": stats, "preview": _png_data_url(im)}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        upload_state["uploading"] = False
+
+
+@app.post("/api/display/telemetry-auto")
+def api_display_telemetry_auto(req: TelemetryAutoReq):
+    telemetry_auto.configure(
+        enabled=req.enabled,
+        theme_id=req.theme_id,
+        layer=req.layer,
+        interval_sec=req.interval_sec,
+        accent=req.accent,
+        show_pct=req.show_pct,
+    )
+    return {"ok": True, "enabled": telemetry_auto.enabled, "interval_sec": telemetry_auto.interval_sec}
 
 
 # ---------- Device & Profiles ----------

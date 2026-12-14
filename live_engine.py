@@ -55,7 +55,9 @@ DEFAULT_SETTINGS = {
     "event_default_ttl_min": 15,
     "api_token": "",              # optional: required for /api/live/event if set
     "hotkeys": False,             # Ctrl+Alt+1..5 status presets, Ctrl+Alt+0 clear
-    "clock_sync_hourly": True,
+    # 0x0B while the GIF view is shown makes the module draw clock-page icons (battery, speaker)
+    # over the GIF until the volume wheel is turned or the view is changed. Off by default.
+    "clock_sync_hourly": False,
 }
 
 GAME_PATH_HINTS = ["\\steamapps\\common\\", "\\epic games\\", "\\xboxgames\\", "\\riot games\\",

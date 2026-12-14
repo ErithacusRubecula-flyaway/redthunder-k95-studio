@@ -84,6 +84,7 @@ The `Loading %` screen is triggered **only by `0x0D` start (`flag=1`)**, not by 
 - **Flash wear** limits the interval (typical NOR ≈ 100k erase cycles per sector): 1/min ≈ 2 months, 1/5 min ≈ 1 year, 1/10 min ≈ 2 years per sector. Skip updates when nothing changed.
 - Tested only on a 1-frame GIF in slot 0, FW 0x3004.
 - **Commit switches the view to GIF**, even from the clock view. Done from the clock view, parts of the clock page (battery icon top right) can keep flickering through the GIF until the view is changed via the menu. Switch to the GIF view before updating.
+- **`0x0B` while the GIF view is shown** makes the module draw clock-page icons (battery top right, speaker bottom right) flickering over the GIF. Turning the volume wheel or switching the view clears it. Partial updates + commit alone do not cause it. ⇒ Do not send `0x0B` during live mode; sync the clock separately.
 - `gif_idx 1` in the commit shows the same image as slot 0: only one usable slot, no wear-levelling across slots.
 - The main MCU's `0x0D` handler also sets RAM values `[0x0CA0]=2`, `[0x0CA1]=0`, `[0x0F4F]=2` (LED effect variables in the Y65S analysis); not persistent.
 

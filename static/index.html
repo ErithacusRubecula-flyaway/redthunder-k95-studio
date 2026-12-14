@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>K95 Studio — RedThunder K95</title>
+<style>
+  :root {
+    --bg: #0c0e13;
+    --surface: #141821;
+    --surface-2: #1c222e;
+    --border: rgba(255,255,255,0.08);
+    --text: #edf1f7;
+    --muted: #8a94a6;
+    --accent: #e8d5b7;
+    --accent-blue: #38bdf8;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 22px 26px 44px;
+  }
+  .app { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+  /* Header */
+  header {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 22px;
+  }
+  .brand { display: flex; align-items: center; gap: 13px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: linear-gradient(135deg, #f5e6cc, #b8a382);
+    color: #111318; font-weight: 800; font-size: 14px;
+    display: grid; place-items: center;
+  }
+  .brand h1 { font-size: 16.5px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .status-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: var(--surface-2); border: 1px solid var(--border);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+
+  /* Nav */
+  nav { display: flex; gap: 8px; }
+  .nav-btn {
+    padding: 10px 18px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all .15s;
+  }
+  .nav-btn:hover { color: var(--text); background: var(--surface-2); }
+  .nav-btn.active { color: #111318; background: var(--accent); border-color: var(--accent); }
+
+  /* Layout */
+  .grid-2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+  @media (max-width: 880px) { .grid-2 { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 22px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .card-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sub { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  /* Keyboard Preview */
+  .kb-shell {
+    background: #0a0c10; border: 1px solid var(--border);
+    border-radius: 16px; padding: 18px; overflow-x: auto;
+  }
+  .kb-board { position: relative; margin: 0 auto; }
+  .keycap {
+    position: absolute; border-radius: 6px;
+    background: #1a1f2b; border: 1px solid rgba(255,255,255,0.1);
+    color: #e6ebf4; font-size: 10px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    transition: box-shadow .2s, border-color .2s, background .2s;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.85);
+  }
+
+  /* Calm Preset Cards */
+  .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .preset-card {
+    padding: 12px 14px; border-radius: 11px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); text-align: left;
+    cursor: pointer; transition: all .15s; display: flex; flex-direction: column; gap: 4px;
+  }
+  .preset-card:hover { border-color: rgba(232,213,183,0.45); background: #232a38; }
+  .preset-card.active { border-color: var(--accent); background: rgba(232,213,183,0.12); }
+  .preset-card strong { font-size: 13px; }
+  .preset-card span { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+
+  /* Zone Rows */
+  .zone-list { display: flex; flex-direction: column; gap: 10px; }
+  .zone-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 11px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+  }
+  .zone-info { min-width: 145px; }
+  .zone-info strong { font-size: 13px; display: block; }
+  .zone-info small { font-size: 11px; color: var(--muted); }
+  .tone-dots { display: flex; gap: 6px; align-items: center; }
+  .tone-dot {
+    width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2);
+    cursor: pointer; transition: transform .1s;
+  }
+  .tone-dot:hover { transform: scale(1.15); border-color: #fff; }
+
+  /* Controls */
+  .btn {
+    padding: 8px 14px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover:not(:disabled) { background: #273042; border-color: rgba(255,255,255,0.18); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); color: #111318; border-color: var(--accent); }
+  .btn.primary:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn.danger { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.35); color: #fca5a5; }
+  input[type="color"] { width: 34px; height: 28px; border: 1px solid var(--border); border-radius: 6px; background: transparent; cursor: pointer; }
+  input[type="range"] { accent-color: var(--accent); flex: 1; cursor: pointer; }
+  input[type="text"], input[type="number"], select {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); padding: 8px 11px; font-size: 13px; outline: none;
+  }
+  input[type="text"]:focus, select:focus { border-color: var(--accent); }
+
+  /* Toggle Switch */
+  .switch { position: relative; width: 38px; height: 22px; display: inline-block; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; background: #2d3648; border-radius: 99px; cursor: pointer; transition: .15s;
+  }
+  .slider::before {
+    content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px;
+    background: #fff; border-radius: 50%; transition: .15s;
+  }
+  .switch input:checked + .slider { background: var(--ok); }
+  .switch input:checked + .slider::before { transform: translateX(16px); }
+
+  /* Display Bezel */
+  .tft-bezel {
+    width: 264px; height: 159px; padding: 12px; border-radius: 14px;
+    background: #05070a; border: 2px solid rgba(255,255,255,0.14);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .tft-bezel img { width: 240px; height: 135px; border-radius: 4px; object-fit: cover; display: block; }
+  .dropzone {
+    border: 2px dashed rgba(255,255,255,0.18); border-radius: 12px;
+    padding: 20px; text-align: center; cursor: pointer; font-size: 13px; color: var(--muted);
+    transition: all .15s;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--accent); color: var(--text); background: rgba(232,213,183,0.06); }
+  .notice {
+    padding: 10px 14px; border-radius: 10px; font-size: 12.5px;
+    background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); color: #fde68a;
+  }
+
+  details { border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; background: var(--surface); }
+  summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .list-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 12px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); font-size: 13px;
+  }
+  .hidden { display: none !important; }
+  .toast {
+    position: fixed; bottom: 20px; right: 24px; z-index: 99;
+    background: #1f2633; border: 1px solid rgba(232,213,183,0.45);
+    color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.5); opacity: 0; transform: translateY(8px);
+    transition: all .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">K95</div>
+      <div>
+        <h1>K95 Studio</h1>
+        <p data-i18n="subtitle">Ruhige Steuerung für Beleuchtung, 240×135 Display &amp; Gerätespeicher (2,4 GHz + USB)</p>
+      </div>
+    </div>
+    <div class="status-group">
+      <div class="badge"><span class="dot" id="connDot"></span><span id="connText">Verbinde…</span></div>
+      <button class="btn" id="btnReconnect" data-i18n="reconnect">↻ Neu verbinden</button>
+      <div class="row" style="gap:4px;">
+        <button class="btn primary" id="langDE" style="padding:6px 10px;font-size:11.5px;">DE</button>
+        <button class="btn" id="langEN" style="padding:6px 10px;font-size:11.5px;">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <nav>
+    <button class="nav-btn active" data-tab="lighting" data-i18n="tab_lighting">💡 Beleuchtung &amp; Zonen</button>
+    <button class="nav-btn" data-tab="display" data-i18n="tab_display">🖥️ Display (240×135)</button>
+    <button class="nav-btn" data-tab="device" data-i18n="tab_device">⚙️ Gerät &amp; Backup</button>
+  </nav>
+
+  <!-- TAB 1: BELEUCHTUNG & ZONEN -->
+  <section id="tab-lighting" style="display:flex;flex-direction:column;gap:18px;">
+    <div class="kb-shell">
+      <div class="kb-board" id="kbBoard"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Ruhige Licht-Designs (1 Klick → dauerhaft im Tastatur-Flash)</span>
+        <span style="font-size:12px;color:var(--muted);">Bleibt auch über Bluetooth am anderen PC erhalten</span>
+      </div>
+      <div class="preset-grid" id="calmPresetGrid"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span>Zonen individuell anpassen</span></div>
+        <div class="zone-list" id="zoneList"></div>
+        <div class="row" style="padding-top:6px;border-top:1px solid var(--border);">
+          <span style="font-size:12.5px;color:var(--muted);min-width:80px;">Helligkeit</span>
+          <input type="range" id="zoneBright" min="0" max="4" step="1" value="4">
+          <span id="zoneBrightVal" style="font-size:12.5px;width:40px;text-align:right;">100%</span>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="btnSaveZones">💾 Dauerhaft im Tastatur-Flash speichern</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Meine eigenen Profile</span></div>
+        <div class="row">
+          <input type="text" id="profileName" placeholder="z. B. Abend Warmweiß" style="flex:1">
+          <button class="btn" id="btnSaveProfile">+ Profil sichern</button>
+        </div>
+        <div id="profileList" style="display:flex;flex-direction:column;gap:7px;"></div>
+      </div>
+    </div>
+
+    <details>
+      <summary>Optional: Alle 18 Hersteller-Effekte einblenden (standardmäßig ausgeblendet)</summary>
+      <div style="margin-top:14px;display:flex;flex-direction:column;gap:12px;">
+        <div class="preset-grid" id="hwModeGrid"></div>
+      </div>
+    </details>
+  </section>
+
+  <!-- TAB 2: DISPLAY 240x135 ZERO-LOADING STUDIO -->
+  <section id="tab-display" class="hidden" style="display:flex;flex-direction:column;gap:18px;">
+    <div id="usbNotice" class="notice hidden" data-i18n="usb_notice">
+      ⚠️ Deine Tastatur läuft gerade über 2,4 GHz. Für den einmaligen Display-Upload schalte kurz auf USB-Kabel (danach läuft dein Design/GIF auch kabellos über 2,4 GHz & Bluetooth weiter!). Uhrzeit-Sync (0x0B) funktioniert auch über 2,4 GHz.
+    </div>
+
+    <!-- SILENT CLOCK SYNC & HONEST HARDWARE MATRIX -->
+    <div class="card">
+      <div class="card-title">
+        <span data-i18n="clock_title">🕒 Lautloser Uhrzeit-Sync & Verbindungs-Matrix</span>
+        <span id="clockSyncStatus" style="font-size:12px;color:var(--ok);font-weight:600;">0x0B • Zero Loading</span>
+      </div>
+      <div class="row" style="justify-content:space-between;padding:12px 14px;background:var(--surface-2);border-radius:10px;border:1px solid var(--border);">
+        <div style="display:flex;flex-direction:column;gap:3px;">
+          <strong style="font-size:13.5px;" data-i18n="clock_sub_title">Native K95-Uhrzeit sekundengenau synchronisieren</strong>
+          <span style="font-size:12px;color:var(--muted);" data-i18n="clock_sub_desc">Funktioniert 100 % lautlos im Hintergrund über USB-Kabel UND 2,4 GHz — ganz ohne „Loading %“-Bildschirm.</span>
+        </div>
+        <button class="btn primary" id="btnSyncTime" data-i18n="sync_time">🕒 Uhrzeit jetzt lautlos syncen</button>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:12px;color:var(--muted);">
+          <thead>
+            <tr style="border-bottom:1px solid var(--border);text-align:left;color:var(--text);">
+              <th style="padding:7px 8px;" data-i18n="mat_feat">Funktion</th>
+              <th style="padding:7px 8px;">USB-Kabel</th>
+              <th style="padding:7px 8px;">2,4 GHz</th>
+              <th style="padding:7px 8px;">Bluetooth</th>
+              <th style="padding:7px 8px;" data-i18n="mat_load">Loading-Screen?</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+              <td style="padding:6px 8px;color:var(--text);" data-i18n="mat_r1">Beleuchtung, Zonen, Sleep &amp; Debounce</td>
+              <td style="padding:6px 8px;color:var(--ok);">✅ Sofort</td>
+              <td style="padding:6px 8px;color:var(--ok);">✅ Sofort</td>
+              <td style="padding:6px 8px;color:var(--ok);">✅ Aus Flash</td>
+              <td style="padding:6px 8px;">❌ Nein</td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+              <td style="padding:6px 8px;color:var(--text);" data-i18n="mat_r2">Uhrzeit-Sync (nativer Uhr-Modus, 0x0B)</td>
+              <td style="padding:6px 8px;color:var(--ok);">✅ Lautlos</td>
+              <td style="padding:6px 8px;color:var(--ok);">✅ Lautlos</td>
+              <td style="padding:6px 8px;">⏱️ Läuft lokal</td>
+              <td style="padding:6px 8px;color:var(--ok);">❌ Nein</td>
+            </tr>
+            <tr>
+              <td style="padding:6px 8px;color:var(--text);" data-i18n="mat_r3">Eigenes Design / Animiertes Hardware-GIF</td>
+              <td style="padding:6px 8px;color:var(--ok);">✅ Einmal-Upload</td>
+              <td style="padding:6px 8px;color:var(--ok);">✅ Läuft aus Flash</td>
+              <td style="padding:6px 8px;color:var(--ok);">✅ Läuft aus Flash</td>
+              <td style="padding:6px 8px;">⚠️ Nur 1× beim Upload</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ZERO-LOADING DISPLAY STUDIO (ANIMATED HARDWARE GIFS + STATIC DESIGNS) -->
+    <div class="card">
+      <div class="card-title">
+        <span data-i18n="studio_title">✨ Display Studio — Einmal laden, endlos &amp; kabellos nutzen</span>
+        <span id="uploadStateBadge" style="font-size:12px;color:var(--muted);">Bereit</span>
+      </div>
+      <p class="sub" data-i18n="studio_hint">
+        Wähle eine flüssige Hardware-GIF-Animation oder ein ruhiges statisches Design. Du überträgst es einmalig per USB — danach spielt deine Tastatur es komplett autark aus dem Flash ab (auch über 2,4 GHz &amp; Bluetooth), ohne jemals wieder „Loading %“ anzuzeigen.
+      </p>
+
+      <!-- PERSONALIZATION BAR -->
+      <div class="row" style="padding:12px 14px;background:var(--surface-2);border-radius:10px;border:1px solid var(--border);justify-content:space-between;gap:12px;">
+        <div class="row" style="gap:10px;">
+          <input type="text" id="studioTitle" value="K95 STUDIO" maxlength="18" placeholder="Titel" style="width:140px;">
+          <input type="text" id="studioSubtitle" value="CALM WORKSPACE" maxlength="28" placeholder="Untertitel" style="width:170px;">
+          <select id="studioFrames" title="Frames für Animationen">
+            <option value="6">6 Frames (~54s einmalig)</option>
+            <option value="8" selected>8 Frames (~72s einmalig)</option>
+            <option value="12">12 Frames (~108s, extra smooth)</option>
+          </select>
+        </div>
+        <div class="row" style="gap:10px;">
+          <div class="tone-dots" id="displayAccents"></div>
+          <input type="color" id="dispAccent" value="#e8d5b7">
+          <button class="btn" id="btnRefreshStudio" data-i18n="refresh_prev">↻ Vorschau</button>
+        </div>
+      </div>
+
+      <div class="row" id="studioFilterBar">
+        <button class="btn primary" data-kind="all" data-i18n="flt_all">Alle (10)</button>
+        <button class="btn" data-kind="animated" data-i18n="flt_anim">✨ Animierte Hardware-GIFs (6)</button>
+        <button class="btn" data-kind="static" data-i18n="flt_stat">🖼️ Statische Clean-Designs (4)</button>
+      </div>
+
+      <div id="studioGallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:14px;"></div>
+    </div>
+
+    <!-- CUSTOM IMAGE / GIF UPLOADER WITH LIVE 240x135 PREVIEW -->
+    <div class="card">
+      <div class="card-title">
+        <span data-i18n="custom_title">📁 Eigenes Bild oder animiertes GIF hochladen (PNG / JPG / WEBP / GIF)</span>
+        <span id="customMetaBadge" style="font-size:12px;color:var(--muted);">Max. 40 Frames • 240×135</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 270px;gap:16px;align-items:center;">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="dropzone" id="dropzone">
+            <strong data-i18n="drop_hint">Bild oder GIF hier reinziehen oder klicken</strong>
+            <div style="font-size:11.5px;margin-top:4px;color:var(--muted);" id="fileName">Keine Datei gewählt</div>
+            <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
+          </div>
+          <div class="row">
+            <select id="customFit">
+              <option value="cover" selected>Randlos füllen (Cover)</option>
+              <option value="contain">Komplett einpassen (Contain)</option>
+            </select>
+            <label style="font-size:12px;color:var(--muted);">Max Frames:
+              <input type="number" id="customMaxFrames" value="10" min="1" max="40" style="width:65px;margin-left:4px;">
+            </label>
+            <label style="font-size:12px;color:var(--muted);">Tempo (ms):
+              <input type="number" id="gifDelay" value="120" min="40" max="2000" step="10" style="width:75px;margin-left:4px;">
+            </label>
+          </div>
+          <div class="row">
+            <button class="btn primary" id="btnUploadFile" disabled data-i18n="upload_custom">📤 Einmalig aufs Display laden</button>
+            <span id="customEstTime" style="font-size:12px;color:var(--muted);"></span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+          <div class="tft-bezel" style="width:252px;height:147px;padding:6px;">
+            <img id="customPreviewImg" alt="240x135 Preview" style="width:240px;height:135px;object-fit:cover;display:none;">
+            <span id="customPreviewEmpty" style="font-size:11.5px;color:var(--muted);">240×135 Vorschau</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: GERÄT & BACKUP -->
+  <section id="tab-device" class="hidden grid-2">
+    <div class="card">
+      <div class="card-title"><span>Verbindung & Hardware-Parameter</span></div>
+      <div class="row">
+        <span style="font-size:12.5px;color:var(--muted);min-width:120px;">Verbindung wählen</span>
+        <button class="btn" id="btnConnAuto">Auto</button>
+        <button class="btn" id="btnConnWireless">2,4 GHz Dongle</button>
+        <button class="btn" id="btnConnWired">USB-Kabel</button>
+      </div>
+      <div class="row">
+        <span style="font-size:12.5px;color:var(--muted);min-width:120px;">Schlafzeit (Wireless)</span>
+        <input type="number" id="inpSleep" min="0" max="60" value="5" style="width:85px;">
+        <span style="font-size:12px;color:var(--muted);">(0 = aus / Minuten-Stufe)</span>
+      </div>
+      <div class="row">
+        <span style="font-size:12.5px;color:var(--muted);min-width:120px;">Debounce</span>
+        <input type="number" id="inpDebounce" min="1" max="30" value="10" style="width:85px;">
+        <span style="font-size:12px;color:var(--muted);">ms / Stufe</span>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="btnSaveDevice">💾 In Tastatur-Flash speichern</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Sicherheit & Backups</span></div>
+      <p class="sub">Firmware-Updates und Werksreset sind in dieser App hart blockiert, damit deine Tastatur niemals ausfallen kann.</p>
+      <div class="row">
+        <button class="btn" id="btnCreateBackup">+ Aktuellen Zustand als Backup sichern</button>
+      </div>
+      <div id="backupList" style="display:flex;flex-direction:column;gap:7px;"></div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SCALE = 1.54;
+const ZONE_META = [
+  { id: 'main',   name: 'Hauptfeld',   desc: 'Buchstaben, Zahlen, Modifier' },
+  { id: 'frow',   name: 'F-Reihe',     desc: 'Esc, F1–F12, Entf' },
+  { id: 'arrows', name: 'Pfeiltasten', desc: '↑ ↓ ← →' },
+  { id: 'numpad', name: 'Numpad',      desc: 'Ziffernblock rechts' },
+];
+const WHITE_TONES = [
+  { name: 'Warmweiß',    hex: '#ffe8c3' },
+  { name: 'Neutralweiß', hex: '#fffaf5' },
+  { name: 'Sanft Gedimmt', hex: '#7a6c58' },
+  { name: 'Bernstein',   hex: '#ffb86c' },
+  { name: 'Eisweiß',     hex: '#dbeafe' },
+];
+
+let keys = [];
+let calmPresets = [];
+let hwModes = [];
+let zoneState = {
+  main:   { on: true,  hex: '#fff0d7' },
+  frow:   { on: false, hex: '#ffe8c3' },
+  arrows: { on: false, hex: '#ffe8c3' },
+  numpad: { on: false, hex: '#ffe8c3' },
+};
+let activePresetId = 'focus_main_only';
+let selectedFile = null;
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+  return data;
+}
+
+// Tabs
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const t = btn.dataset.tab;
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    ['lighting','display','device'].forEach(id => document.getElementById('tab-' + id).classList.toggle('hidden', id !== t));
+  });
+});
+
+function getZonePayload() {
+  const out = {};
+  for (const z of ZONE_META) out[z.id] = zoneState[z.id].on ? zoneState[z.id].hex : '#000000';
+  return out;
+}
+
+function renderKeyboard() {
+  const board = document.getElementById('kbBoard');
+  board.innerHTML = '';
+  const maxX = Math.max(...keys.map(k => k.x + k.w)) + 16;
+  const maxY = Math.max(...keys.map(k => k.y + k.h)) + 16;
+  board.style.width = Math.round(maxX * SCALE) + 'px';
+  board.style.height = Math.round(maxY * SCALE) + 'px';
+  keys.forEach(k => {
+    const el = document.createElement('div');
+    el.className = 'keycap';
+    el.dataset.zone = k.zone;
+    el.textContent = k.label;
+    el.style.left = Math.round(k.x * SCALE) + 'px';
+    el.style.top = Math.round(k.y * SCALE) + 'px';
+    el.style.width = Math.round(k.w * SCALE) + 'px';
+    el.style.height = Math.round(k.h * SCALE) + 'px';
+    if (k.label.length > 3) el.style.fontSize = '8.5px';
+    board.appendChild(el);
+  });
+  paintKeyboard();
+}
+
+function paintKeyboard() {
+  const zmap = getZonePayload();
+  document.querySelectorAll('.keycap').forEach(el => {
+    const hex = zmap[el.dataset.zone] || '#000000';
+    if (hex === '#000000') {
+      el.style.background = '#151922';
+      el.style.borderColor = 'rgba(255,255,255,0.08)';
+      el.style.boxShadow = 'none';
+      el.style.color = '#64748b';
+    } else {
+      el.style.background = `linear-gradient(180deg, ${hex}3a 0%, #1a202c 90%)`;
+      el.style.borderColor = `${hex}aa`;
+      el.style.boxShadow = `0 0 12px ${hex}44, inset 0 0 6px ${hex}44`;
+      el.style.color = '#f8fafc';
+    }
+  });
+}
+
+function renderCalmPresets() {
+  const g = document.getElementById('calmPresetGrid');
+  g.innerHTML = '';
+  calmPresets.forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'preset-card' + (p.id === activePresetId ? ' active' : '');
+    b.innerHTML = `<strong>${p.name}</strong><span>${p.desc}</span>`;
+    b.addEventListener('click', async () => {
+      activePresetId = p.id;
+      for (const z of ZONE_META) {
+        const c = p.zones[z.id] || '#000000';
+        zoneState[z.id].on = (c !== '#000000');
+        if (c !== '#000000') zoneState[z.id].hex = c;
+      }
+      document.getElementById('zoneBright').value = p.brightness;
+      document.getElementById('zoneBrightVal').textContent = Math.round((p.brightness + 1) * 20) + '%';
+      renderCalmPresets();
+      renderZoneControls();
+      paintKeyboard();
+      await applyZonesToFlash(`Design „${p.name}“ gespeichert`);
+    });
+    g.appendChild(b);
+  });
+}
+
+function renderZoneControls() {
+  const box = document.getElementById('zoneList');
+  box.innerHTML = '';
+  ZONE_META.forEach(z => {
+    const st = zoneState[z.id];
+    const row = document.createElement('div');
+    row.className = 'zone-row';
+
+    const info = document.createElement('div');
+    info.className = 'zone-info';
+    info.innerHTML = `<strong>${z.name}</strong><small>${z.desc}</small>`;
+
+    const controls = document.createElement('div');
+    controls.className = 'row';
+
+    const dots = document.createElement('div');
+    dots.className = 'tone-dots';
+    WHITE_TONES.forEach(t => {
+      const d = document.createElement('div');
+      d.className = 'tone-dot';
+      d.style.background = t.hex;
+      d.title = t.name;
+      d.addEventListener('click', () => {
+        st.hex = t.hex; st.on = true; activePresetId = '';
+        renderCalmPresets(); renderZoneControls(); paintKeyboard();
+      });
+      dots.appendChild(d);
+    });
+
+    const picker = document.createElement('input');
+    picker.type = 'color';
+    picker.value = st.hex;
+    picker.addEventListener('input', () => {
+      st.hex = picker.value; st.on = true; activePresetId = '';
+      renderCalmPresets(); paintKeyboard();
+    });
+
+    const sw = document.createElement('label');
+    sw.className = 'switch';
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = st.on;
+    chk.addEventListener('change', () => {
+      st.on = chk.checked; activePresetId = '';
+      renderCalmPresets(); paintKeyboard();
+    });
+    const sl = document.createElement('span');
+    sl.className = 'slider';
+    sw.append(chk, sl);
+
+    controls.append(dots, picker, sw);
+    row.append(info, controls);
+    box.appendChild(row);
+  });
+}
+
+document.getElementById('zoneBright').addEventListener('input', e => {
+  document.getElementById('zoneBrightVal').textContent = Math.round((parseInt(e.target.value) + 1) * 20) + '%';
+});
+
+async function applyZonesToFlash(okMsg = '💾 Beleuchtung dauerhaft im Tastatur-Flash gespeichert!') {
+  const btn = document.getElementById('btnSaveZones');
+  btn.disabled = true;
+  try {
+    await api('/api/lighting/zones', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        zones: getZonePayload(),
+        brightness: parseInt(document.getElementById('zoneBright').value),
+      })
+    });
+    toast(okMsg);
+  } catch (e) { toast('Fehler: ' + e.message); }
+  finally { btn.disabled = false; }
+}
+document.getElementById('btnSaveZones').addEventListener('click', () => applyZonesToFlash());
+
+function renderHwModes() {
+  const g = document.getElementById('hwModeGrid');
+  g.innerHTML = '';
+  hwModes.filter(m => !m.is_custom).forEach(m => {
+    const b = document.createElement('button');
+    b.className = 'preset-card';
+    b.innerHTML = `<strong>${m.name}</strong><span>Hersteller-Modus #${m.hw}</span>`;
+    b.addEventListener('click', async () => {
+      try {
+        await api('/api/lighting/hw-mode', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ mode_index: m.index, brightness: parseInt(document.getElementById('zoneBright').value), speed: 2, color_slot: 6 })
+        });
+        toast('Hersteller-Modus aktiviert: ' + m.name);
+      } catch (e) { toast('Fehler: ' + e.message); }
+    });
+    g.appendChild(b);
+  });
+}
+
+// Local Profiles
+async function loadProfiles() {
+  const d = await api('/api/profiles');
+  const box = document.getElementById('profileList');
+  box.innerHTML = '';
+  if (!d.profiles.length) {
+    box.innerHTML = '<div class="sub">Noch keine eigenen Profile gespeichert.</div>';
+    return;
+  }
+  d.profiles.forEach(p => {
+    const item = document.createElement('div');
+    item.className = 'list-item';
+    const lbl = document.createElement('span');
+    lbl.textContent = p.name;
+    const acts = document.createElement('div');
+    acts.className = 'row';
+    const bLoad = document.createElement('button');
+    bLoad.className = 'btn';
+    bLoad.textContent = 'Anwenden';
+    bLoad.addEventListener('click', async () => {
+      for (const z of ZONE_META) {
+        const c = p.zones[z.id] || '#000000';
+        zoneState[z.id].on = (c !== '#000000');
+        if (c !== '#000000') zoneState[z.id].hex = c;
+      }
+      document.getElementById('zoneBright').value = p.brightness ?? 4;
+      document.getElementById('zoneBrightVal').textContent = Math.round(((p.brightness ?? 4) + 1) * 20) + '%';
+      renderZoneControls(); paintKeyboard();
+      await applyZonesToFlash(`Profil „${p.name}“ angewendet`);
+    });
+    const bDel = document.createElement('button');
+    bDel.className = 'btn danger';
+    bDel.textContent = '✕';
+    bDel.addEventListener('click', async () => {
+      await api('/api/profiles/' + encodeURIComponent(p.id), { method: 'DELETE' });
+      loadProfiles();
+    });
+    acts.append(bLoad, bDel);
+    item.append(lbl, acts);
+    box.appendChild(item);
+  });
+}
+document.getElementById('btnSaveProfile').addEventListener('click', async () => {
+  const name = document.getElementById('profileName').value.trim();
+  if (!name) return toast('Bitte Profil-Namen eingeben');
+  await api('/api/profiles', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ name, brightness: parseInt(document.getElementById('zoneBright').value), zones: getZonePayload() })
+  });
+  document.getElementById('profileName').value = '';
+  loadProfiles();
+  toast('Profil gespeichert: ' + name);
+});
+
+// ---------- i18n (DE / EN Language Switch — GitHub Ready) ----------
+const I18N = {
+  de: {
+    subtitle: 'Ruhige Steuerung für Beleuchtung, 240×135 Display & Gerätespeicher (2,4 GHz + USB)',
+    reconnect: '↻ Neu verbinden',
+    tab_lighting: '💡 Beleuchtung & Zonen',
+    tab_display: '🖥️ Display (240×135)',
+    tab_device: '⚙️ Gerät & Backup',
+    usb_notice: '⚠️ Deine Tastatur läuft gerade über 2,4 GHz. Für den einmaligen Display-Upload schalte kurz auf USB-Kabel (danach läuft dein Design/GIF auch kabellos über 2,4 GHz & Bluetooth weiter!). Uhrzeit-Sync (0x0B) funktioniert auch über 2,4 GHz.',
+    clock_title: '🕒 Lautloser Uhrzeit-Sync & Verbindungs-Matrix',
+    clock_sub_title: 'Native K95-Uhrzeit sekundengenau synchronisieren',
+    clock_sub_desc: 'Funktioniert 100 % lautlos im Hintergrund über USB-Kabel UND 2,4 GHz — ganz ohne „Loading %“-Bildschirm.',
+    sync_time: '🕒 Uhrzeit jetzt lautlos syncen',
+    mat_feat: 'Funktion',
+    mat_load: 'Loading-Screen?',
+    mat_r1: 'Beleuchtung, Zonen, Sleep & Debounce',
+    mat_r2: 'Uhrzeit-Sync (nativer Uhr-Modus, 0x0B)',
+    mat_r3: 'Eigenes Design / Animiertes Hardware-GIF',
+    studio_title: '✨ Display Studio — Einmal laden, endlos & kabellos nutzen',
+    studio_hint: 'Wähle eine flüssige Hardware-GIF-Animation oder ein ruhiges statisches Design. Du überträgst es einmalig per USB — danach spielt deine Tastatur es komplett autark aus dem Flash ab (auch über 2,4 GHz & Bluetooth), ohne jemals wieder „Loading %“ anzuzeigen.',
+    refresh_prev: '↻ Vorschau',
+    flt_all: 'Alle (10)',
+    flt_anim: '✨ Animierte Hardware-GIFs (6)',
+    flt_stat: '🖼️ Statische Clean-Designs (4)',
+    custom_title: '📁 Eigenes Bild oder animiertes GIF hochladen (PNG / JPG / WEBP / GIF)',
+    drop_hint: 'Bild oder GIF hier reinziehen oder klicken',
+    upload_custom: '📤 Einmalig aufs Display laden',
+  },
+  en: {
+    subtitle: 'Calm control for Lighting, 240×135 Display & Onboard Flash (2.4 GHz + USB)',
+    reconnect: '↻ Reconnect',
+    tab_lighting: '💡 Lighting & Zones',
+    tab_display: '🖥️ Display (240×135)',
+    tab_device: '⚙️ Device & Backup',
+    usb_notice: '⚠️ Your keyboard is currently on 2.4 GHz. Switch briefly to USB Wired for one-time display upload (afterwards your design/GIF loops wirelessly on 2.4 GHz & Bluetooth!). Silent clock sync (0x0B) also works on 2.4 GHz.',
+    clock_title: '🕒 Silent Clock Sync & Connection Matrix',
+    clock_sub_title: 'Sync native K95 firmware clock silently',
+    clock_sub_desc: 'Works 100% silently in the background over USB Wired AND 2.4 GHz — zero "Loading %" screen.',
+    sync_time: '🕒 Sync Clock Silently Now',
+    mat_feat: 'Feature',
+    mat_load: 'Loading Screen?',
+    mat_r1: 'Lighting, Zones, Sleep & Debounce',
+    mat_r2: 'Clock Sync (Native Clock Mode, 0x0B)',
+    mat_r3: 'Custom Static Image / Animated Hardware GIF',
+    studio_title: '✨ Display Studio — Upload Once, Loop Forever Wirelessly',
+    studio_hint: 'Pick a smooth animated Hardware GIF or a calm static design. Upload it ONCE over USB — afterwards your keyboard plays it autonomously from onboard Flash (even on 2.4 GHz & Bluetooth) with ZERO loading screens.',
+    refresh_prev: '↻ Preview',
+    flt_all: 'All (10)',
+    flt_anim: '✨ Animated Hardware GIFs (6)',
+    flt_stat: '🖼️ Static Clean Designs (4)',
+    custom_title: '📁 Upload Custom Image or Animated GIF (PNG / JPG / WEBP / GIF)',
+    drop_hint: 'Drag & drop image or GIF here, or click to browse',
+    upload_custom: '📤 Upload Once to Display',
+  }
+};
+let curLang = localStorage.getItem('k95_lang') || 'de';
+function applyLang(lang) {
+  curLang = lang;
+  localStorage.setItem('k95_lang', lang);
+  document.getElementById('langDE').classList.toggle('primary', lang === 'de');
+  document.getElementById('langEN').classList.toggle('primary', lang === 'en');
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.dataset.i18n;
+    if (I18N[lang] && I18N[lang][k]) el.textContent = I18N[lang][k];
+  });
+  if (cachedStudioDesigns.length) renderStudioGallery();
+}
+document.getElementById('langDE').addEventListener('click', () => applyLang('de'));
+document.getElementById('langEN').addEventListener('click', () => applyLang('en'));
+
+// ---------- Display Studio (Zero-Loading Hardware GIFs & Static Designs) ----------
+const DISP_ACCENTS = [
+  { name: 'Warmweiß / Sand', hex: '#e8d5b7' },
+  { name: 'Eisblau',         hex: '#38bdf8' },
+  { name: 'Smaragd',         hex: '#22c55e' },
+  { name: 'Bernstein',       hex: '#f59e0b' },
+  { name: 'Purpur',          hex: '#a855f7' },
+];
+let cachedStudioDesigns = [];
+let activeStudioFilter = 'all';
+
+document.querySelectorAll('#studioFilterBar button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeStudioFilter = btn.dataset.kind;
+    document.querySelectorAll('#studioFilterBar button').forEach(b => b.classList.toggle('primary', b.dataset.kind === activeStudioFilter));
+    renderStudioGallery();
+  });
+});
+
+function renderDisplayAccents() {
+  const box = document.getElementById('displayAccents');
+  box.innerHTML = '';
+  DISP_ACCENTS.forEach(a => {
+    const d = document.createElement('div');
+    d.className = 'tone-dot';
+    d.style.background = a.hex;
+    d.title = a.name;
+    d.addEventListener('click', () => {
+      document.getElementById('dispAccent').value = a.hex;
+      refreshDisplayPreviews();
+    });
+    box.appendChild(d);
+  });
+}
+
+function getStudioOptions() {
+  return {
+    accent: document.getElementById('dispAccent').value,
+    title: document.getElementById('studioTitle').value.trim(),
+    subtitle: document.getElementById('studioSubtitle').value.trim(),
+    frames_count: parseInt(document.getElementById('studioFrames').value) || 8,
+  };
+}
+
+function renderStudioGallery() {
+  const gal = document.getElementById('studioGallery');
+  gal.innerHTML = '';
+  cachedStudioDesigns
+    .filter(item => activeStudioFilter === 'all' || item.kind === activeStudioFilter)
+    .forEach(item => {
+      const name = curLang === 'en' ? item.name_en : item.name_de;
+      const desc = curLang === 'en' ? item.desc_en : item.desc_de;
+      const badge = item.kind === 'animated'
+        ? (curLang === 'en' ? `✨ ${item.actual_frames} Frames • ~${item.est_upload_sec}s once` : `✨ ${item.actual_frames} Frames • ~${item.est_upload_sec}s einmalig`)
+        : (curLang === 'en' ? `🖼️ Static • ~9s once` : `🖼️ Statisch • ~9s einmalig`);
+
+      const card = document.createElement('div');
+      card.className = 'preset-card';
+      card.style.padding = '12px';
+      card.style.gap = '9px';
+      card.style.alignItems = 'center';
+      card.style.cursor = 'default';
+      card.innerHTML = `
+        <div class="tft-bezel" style="width:252px;height:147px;padding:6px;border-radius:10px;">
+          <img src="${item.preview}" alt="${name}" style="width:240px;height:135px;">
+        </div>
+        <div style="width:100%;text-align:left;">
+          <div class="row" style="justify-content:space-between;width:100%;">
+            <strong style="font-size:13px;">${name}</strong>
+            <span style="font-size:10.5px;color:var(--accent);font-weight:600;">${badge}</span>
+          </div>
+          <span style="display:block;margin-top:3px;font-size:11.5px;color:var(--muted);">${desc}</span>
+        </div>`;
+
+      const btn = document.createElement('button');
+      btn.className = 'btn primary';
+      btn.style.width = '100%';
+      btn.textContent = curLang === 'en' ? '📤 Upload Once to Display' : '📤 Einmalig aufs Display laden';
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        document.getElementById('uploadStateBadge').textContent = curLang === 'en'
+          ? `Uploading ${name} (~${item.est_upload_sec}s)…`
+          : `Übertrage ${name} (~${item.est_upload_sec}s)…`;
+        toast(`📤 ${name} (~${item.est_upload_sec}s einmalig — danach 0× Loading)…`);
+        try {
+          const r = await api('/api/display/upload-studio', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ design_id: item.id, ...getStudioOptions() }),
+          });
+          document.getElementById('uploadStateBadge').textContent = `✅ ${name} (${r.frames}F)`;
+          toast(`✅ ${name} im Display-Flash gespeichert! Läuft ab jetzt ohne Loading (auch kabellos).`);
+        } catch (e) {
+          document.getElementById('uploadStateBadge').textContent = 'Fehler';
+          toast('Display-Fehler: ' + e.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+      card.appendChild(btn);
+      gal.appendChild(card);
+    });
+}
+
+async function refreshDisplayPreviews() {
+  try {
+    const d = await api('/api/display/studio-previews', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(getStudioOptions()),
+    });
+    cachedStudioDesigns = d.designs || [];
+    renderStudioGallery();
+  } catch (e) { console.error(e); }
+}
+
+document.getElementById('btnRefreshStudio').addEventListener('click', refreshDisplayPreviews);
+['dispAccent', 'studioFrames'].forEach(id => document.getElementById(id).addEventListener('change', refreshDisplayPreviews));
+
+// Lightweight 4s hot-plug status polling (no heavy preview re-renders)
+setInterval(() => { refreshStatus(); }, 4000);
+
+// Custom Image / GIF Uploader with Live 240x135 Preview
+const dz = document.getElementById('dropzone');
+const fi = document.getElementById('fileInput');
+dz.addEventListener('click', () => fi.click());
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); if (e.dataTransfer.files.length) pickFile(e.dataTransfer.files[0]); });
+fi.addEventListener('change', () => { if (fi.files.length) pickFile(fi.files[0]); });
+
+async function updateCustomPreview() {
+  if (!selectedFile) return;
+  try {
+    const fd = new FormData();
+    fd.append('file', selectedFile);
+    fd.append('fit_mode', document.getElementById('customFit').value);
+    fd.append('max_frames', document.getElementById('customMaxFrames').value || '10');
+    fd.append('delay_ms', document.getElementById('gifDelay').value || '120');
+    const r = await api('/api/display/preview-file', { method: 'POST', body: fd });
+    const img = document.getElementById('customPreviewImg');
+    img.src = r.preview;
+    img.style.display = 'block';
+    document.getElementById('customPreviewEmpty').style.display = 'none';
+    document.getElementById('customEstTime').textContent = `${r.frames} Frame(s) • ~${r.est_upload_sec}s einmaliger Upload`;
+  } catch (e) { toast('Vorschau-Fehler: ' + e.message); }
+}
+['customFit', 'customMaxFrames', 'gifDelay'].forEach(id => document.getElementById(id).addEventListener('change', updateCustomPreview));
+
+function pickFile(f) {
+  selectedFile = f;
+  document.getElementById('fileName').textContent = f.name;
+  document.getElementById('btnUploadFile').disabled = false;
+  updateCustomPreview();
+}
+document.getElementById('btnUploadFile').addEventListener('click', async () => {
+  if (!selectedFile) return;
+  const btn = document.getElementById('btnUploadFile');
+  btn.disabled = true;
+  toast('📤 Übertrage Bild/GIF einmalig ans Display…');
+  try {
+    const fd = new FormData();
+    fd.append('file', selectedFile);
+    fd.append('fit_mode', document.getElementById('customFit').value);
+    fd.append('max_frames', document.getElementById('customMaxFrames').value || '10');
+    fd.append('delay_ms', document.getElementById('gifDelay').value || '120');
+    const r = await api('/api/display/upload-file', { method: 'POST', body: fd });
+    toast(`✅ ${r.frames} Frame(s) im Flash gespeichert! Läuft ab jetzt ohne Loading.`);
+  } catch (e) { toast('Upload-Fehler: ' + e.message); }
+  finally { btn.disabled = false; }
+});
+document.getElementById('btnSyncTime').addEventListener('click', async () => {
+  try {
+    const r = await api('/api/display/sync-time', { method: 'POST' });
+    document.getElementById('clockSyncStatus').textContent = `✅ Synced ${r.synced_at} (${r.transport})`;
+    toast(`🕒 Uhrzeit lautlos synchronisiert (${r.transport})`);
+  } catch (e) { toast('Fehler: ' + e.message); }
+});
+
+// Device & Backups
+async function connectMode(prefer) {
+  try {
+    const r = await api('/api/connect', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ prefer }) });
+    toast(`Verbunden via ${r.transport === 'wired' ? 'USB-Kabel' : '2,4 GHz Wireless'}`);
+    await refreshStatus();
+  } catch (e) { toast('Verbindung fehlgeschlagen: ' + e.message); }
+}
+document.getElementById('btnReconnect').addEventListener('click', () => connectMode('auto'));
+document.getElementById('btnConnAuto').addEventListener('click', () => connectMode('auto'));
+document.getElementById('btnConnWireless').addEventListener('click', () => connectMode('wireless'));
+document.getElementById('btnConnWired').addEventListener('click', () => connectMode('wired'));
+
+document.getElementById('btnSaveDevice').addEventListener('click', async () => {
+  try {
+    await api('/api/device/settings', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        sleep_val: parseInt(document.getElementById('inpSleep').value),
+        debounce_val: parseInt(document.getElementById('inpDebounce').value),
+      })
+    });
+    toast('💾 Schlafzeit & Debounce gespeichert');
+  } catch (e) { toast('Fehler: ' + e.message); }
+});
+
+document.getElementById('btnCreateBackup').addEventListener('click', async () => {
+  try {
+    const r = await api('/api/device/backup', { method: 'POST' });
+    toast('Backup gesichert: ' + r.file);
+    refreshStatus();
+  } catch (e) { toast('Fehler: ' + e.message); }
+});
+
+async function refreshStatus() {
+  const st = await api('/api/status');
+  const dot = document.getElementById('connDot');
+  const txt = document.getElementById('connText');
+  if (st.connected) {
+    dot.classList.add('ok');
+    const modeName = st.transport === 'wired' ? 'USB-Kabel' : '2,4 GHz Wireless';
+    txt.textContent = `${modeName} • FW ${st.fw_version}`;
+    document.getElementById('usbNotice').classList.toggle('hidden', st.can_upload_display);
+    document.getElementById('inpSleep').value = st.sleep_val ?? 0;
+    document.getElementById('inpDebounce').value = st.debounce_val ?? 10;
+    const bl = document.getElementById('backupList');
+    bl.innerHTML = '';
+    (st.backups || []).forEach(fn => {
+      const row = document.createElement('div');
+      row.className = 'list-item';
+      const sp = document.createElement('span'); sp.textContent = fn;
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = '↺ Wiederherstellen';
+      b.addEventListener('click', async () => {
+        try { await api('/api/device/restore/' + encodeURIComponent(fn), { method: 'POST' }); toast('Backup wiederhergestellt: ' + fn); }
+        catch (e) { toast('Fehler: ' + e.message); }
+      });
+      row.append(sp, b);
+      bl.appendChild(row);
+    });
+  } else {
+    dot.classList.remove('ok');
+    txt.textContent = 'Nicht verbunden';
+  }
+}
+
+async function init() {
+  const d = await api('/api/init');
+  keys = d.keys;
+  calmPresets = d.calm_presets;
+  hwModes = d.hw_modes;
+  renderKeyboard();
+  renderCalmPresets();
+  renderZoneControls();
+  renderHwModes();
+  renderDisplayAccents();
+  const params = new URLSearchParams(window.location.search);
+  const urlLang = params.get('lang');
+  applyLang((urlLang === 'en' || urlLang === 'de') ? urlLang : curLang);
+  const urlTab = params.get('tab');
+  if (urlTab && ['lighting', 'display', 'device'].includes(urlTab)) {
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === urlTab));
+    ['lighting', 'display', 'device'].forEach(t => {
+      document.getElementById('tab-' + t).classList.toggle('hidden', t !== urlTab);
+    });
+  }
+  await refreshStatus();
+  await loadProfiles();
+  await refreshDisplayPreviews();
+}
+init();
+</script>
+</body>
+</html>

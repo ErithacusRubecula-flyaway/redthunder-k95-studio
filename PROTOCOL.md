@@ -73,11 +73,21 @@ Depending on the physical 3-way switch on the keyboard, the RedThunder K95 expos
 ### 4.5 `0x04` firmware rewrite rule
 - When the 128 B LED profile has `cfg[9] == 1` (per-key custom), the firmware stores `cfg[10] = 0x13` on write, whatever was sent.
 
+### 4.6 Silent partial update (no `Loading %` screen) — verified 2026-12-14
+The `Loading %` screen is triggered **only by `0x0D` start (`flag=1`)**, not by the frame data.
+1. Send `0x0C` packets for `frame_idx = 0` **without** a preceding `0x0D` start. The module accepts them (ACK `09 0a 06 01 <pkt> ...`, the packet index is echoed one ACK late) in ~25–30 ms per packet and writes them to flash. The screen does not change yet.
+2. Send **only** `0x0D` commit (`flag=0`, `gif_idx 0`, `frame_num 1`, `delay 120`). ACK after ~90 ms; the GIF view **reloads immediately**, no `Loading %` screen.
+- **Flash erases in 4 KB sectors = 8 packets** (2048 px ≈ 8.5 rows). Writing fewer packets of a sector leaves the rest erased (white, `0xFFFF`). Always rewrite whole 8-packet groups (packets `8n..8n+7`; frame 0 starts on a sector boundary).
+- Without the commit, written data only appears after leaving and re-entering the GIF view.
+- Full frame (127 packets) ≈ 4 s silent; changed sectors only ≈ 0.3–1 s.
+- **Flash wear** limits the interval (typical NOR ≈ 100k erase cycles per sector): 1/min ≈ 2 months, 1/5 min ≈ 1 year, 1/10 min ≈ 2 years per sector. Skip updates when nothing changed.
+- Tested only on a 1-frame GIF in slot 0, FW 0x3004.
+
 ## 5. Two-Chip Architecture & ODM Display Module (tested, no live display)
 - Same USB ID as the YD-Y65S (`258a:019d`), researched in [adam-ikari/y65s_cfw](https://github.com/adam-ikari/y65s_cfw): the SinoWealth MCU only bridges; a separate module SoC renders the TFT. Records `0x0B/0x0C/0x0D` are forwarded as a 520 B block, `0x04` as module cmd `0x52` (128 B window).
 - The module speaks the ODM "driveall" protocol (`AA <cmd> <len> <addr_lo> <addr_hi> 00 <isLast> 00` + data). ODM cmd 52 `SET_TEMPORARY_COMMAND_DATA` carries TFT time (`5A 01 5A yy mm dd hh mi ss wd`) and system info (24 B: `[6]=5A`, `[12..20]` = CPU %, CPU °C, GPU %, GPU °C, temp, max, min, weather 0–23, humidity).
 - **Tested on the K95 (FW 0x3004), 2026-12-14:**
   - ODM cmd 52 time packet inside a `0x0C` block: ACK `09 0a 06 01 18 ...`, display clock **freezes** (module waits for stream data). Recovered by switching Menu → GIF → Time. Time not applied.
   - ODM system-info packet as the `0x04` 128 B window (with `5A A5` marker kept): ACK OK, **nothing on screen**. Profile restored byte-exact afterwards.
-- **Conclusion:** with the stock firmware there is no silent path to show PC telemetry. Only the clock (`0x0B`) is live; everything else needs a GIF upload (`0x0D`+`0x0C`, ~9 s, flash write).
+- **Conclusion:** the ODM telemetry packets are not rendered. The working silent path is the partial `0x0C` update + `0x0D` commit (§4.6).
 - Never send ODM 15 (factory reset), 79 (flash download) or 128–134 (OTA).

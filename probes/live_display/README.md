@@ -12,4 +12,8 @@ Alle nur im USB-Kabelmodus. Kein Reset, kein Firmware-Flash.
 | `probe_commit.py` | 8 Pakete (ein Block) + nur `0x0D` Commit | **Anzeige lädt sofort neu, kein Ladebildschirm** |
 | `probe_series.py` | 3 Farbwechsel + 3 Commits ohne Daten, mit Zeitmessung | zuverlässig; 72 ms/Paket, 91 ms/Commit, kein Flackern |
 
+| `probe_0x0e.py` | `0x0E` mit Nullen | lokale „unbekannt“-Antwort wie `0x07`/`0x09` |
+| `probe_0x0b_flicker.py` | `0x0B` Bytes 11–13 / param einzeln, mit Pieptönen | keine sichtbare Wirkung |
+| `probe_gifidx.py` | Commit `gif_idx 1`, dann 0 | gleiches Bild; Commit schaltet auf GIF |
+
 Die Teil-Update-Skripte überschreiben Teile von Frame 0 des gespeicherten GIFs.

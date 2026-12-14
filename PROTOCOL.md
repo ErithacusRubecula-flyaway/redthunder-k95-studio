@@ -83,6 +83,21 @@ The `Loading %` screen is triggered **only by `0x0D` start (`flag=1`)**, not by 
 - Repeated 2× with 3 colour changes each (2026-12-14): reliable.
 - **Flash wear** limits the interval (typical NOR ≈ 100k erase cycles per sector): 1/min ≈ 2 months, 1/5 min ≈ 1 year, 1/10 min ≈ 2 years per sector. Skip updates when nothing changed.
 - Tested only on a 1-frame GIF in slot 0, FW 0x3004.
+- **Commit switches the view to GIF**, even from the clock view. Done from the clock view, parts of the clock page (battery icon top right) can keep flickering through the GIF until the view is changed via the menu. Switch to the GIF view before updating.
+- `gif_idx 1` in the commit shows the same image as slot 0: only one usable slot, no wear-levelling across slots.
+- The main MCU's `0x0D` handler also sets RAM values `[0x0CA0]=2`, `[0x0CA1]=0`, `[0x0F4F]=2` (LED effect variables in the Y65S analysis); not persistent.
+
+### 4.7 More tests (2026-12-14)
+- `0x0E`, `0x07`, `0x09`: the main MCU answers after 2–5 ms with the same local reply `09 0a 06 00 02 ...` (not forwarded). Real records go to the module and answer after ~90 ms with `ack[3]=1`.
+- `0x0B` bytes 11–13 (`01`/`64`/`FF`) and the param byte (`1`, `2`): no visible change on the clock view or lighting. Sending `0x0B` every 2 s can make the backlight flicker briefly.
+- 2.4 GHz: in `OemDrv.exe` the `CDev3632` vtable slots for `SetGIFParam`/`AccessData_Page` (19/20) point to a 2-instruction stub. **No screen upload over 2.4 GHz**; only `0x0B` works there. Not probed on hardware (wireless command IDs differ, `0x06` = reset).
+
+### 4.8 Main-MCU firmware 0x3004 vs 0x3003
+- Full flash read (see `vendor/firmware/`), compared with the YD-Y65S 0x3003 dump from `adam-ikari/y65s_cfw`.
+- Same ISP bootloader (`0xF000–0xFFFF` identical). Application is a different build (addresses shifted, ~62 % byte similarity), USB descriptor bcdDevice `0x3004`.
+- **Record dispatcher identical** (K95 `0x671F`, jump table `0x674C`): accepts only `0x03..0x0D`, `0x07`/`0x09` ignored, **no `0x0E`**. Handlers for `0x04/0x08/0x0B/0x0C/0x0D` byte-identical apart from relocated addresses.
+- **Module command whitelist identical** (K95 `0xB321`): `0x52, 0x5E, 0x5F, 0x62, 0x63, 0x66, 0x67, 0x6A, 0x6B, 0x54, 0x56, 0x6E..0x75`.
+- ⇒ The host→module paths are the same as on the Y65S; no hidden live-screen record in the main MCU. Display behaviour lives in the module firmware, which cannot be read without opening the keyboard.
 
 ## 5. Two-Chip Architecture & ODM Display Module (tested, no live display)
 - Same USB ID as the YD-Y65S (`258a:019d`), researched in [adam-ikari/y65s_cfw](https://github.com/adam-ikari/y65s_cfw): the SinoWealth MCU only bridges; a separate module SoC renders the TFT. Records `0x0B/0x0C/0x0D` are forwarded as a 520 B block, `0x04` as module cmd `0x52` (128 B window).

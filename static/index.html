@@ -183,6 +183,22 @@
     transition: all .2s; pointer-events: none;
   }
   .toast.show { opacity: 1; transform: translateY(0); }
+  /* Live mode */
+  .live-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+  .live-stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .live-stat small { font-size: 11px; color: var(--muted); }
+  .live-stat strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .live-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .live-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+  .live-card img { width: 240px; height: 135px; max-width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); image-rendering: pixelated; align-self: center; }
+  .live-card strong { font-size: 13px; }
+  .live-card small { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+  .form-grid { display: grid; grid-template-columns: 170px 1fr; gap: 9px 12px; align-items: center; font-size: 12.5px; }
+  .form-grid > label { color: var(--muted); }
+  .sector-bars { display: flex; gap: 4px; align-items: flex-end; height: 64px; padding: 2px 0; }
+  .sector-col { flex: 1; display: flex; align-items: flex-end; height: 100%; }
+  .sector-col div { width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; opacity: .85; }
+  pre.code { margin-top: 10px; background: #0a0c10; border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 11px; line-height: 1.45; white-space: pre-wrap; word-break: break-all; color: #cbd5e1; }
 </style>
 </head>
 <body>
@@ -208,6 +224,7 @@
   <nav>
     <button class="nav-btn active" data-tab="lighting" data-i18n="tab_lighting">💡 Beleuchtung &amp; Zonen</button>
     <button class="nav-btn" data-tab="display" data-i18n="tab_display">🖥️ Display (240×135)</button>
+    <button class="nav-btn" data-tab="live">⚡ Live-Modus</button>
     <button class="nav-btn" data-tab="device" data-i18n="tab_device">⚙️ Gerät &amp; Backup</button>
   </nav>
 
@@ -420,6 +437,101 @@
     </div>
   </section>
 
+  <!-- TAB: LIVE-MODUS -->
+  <section id="tab-live" class="hidden" style="display:flex;flex-direction:column;gap:18px;">
+    <div class="card">
+      <div class="card-title">
+        <span>⚡ Stiller Live-Modus</span>
+        <label class="row" style="gap:8px;font-size:12.5px;font-weight:600;">
+          <span id="liveRunText" style="color:var(--muted);">aus</span>
+          <span class="switch"><input type="checkbox" id="liveEnabled"><span class="slider"></span></span>
+        </label>
+      </div>
+      <p class="sub">Kein Sekunden-Live-Bild (das würde den Display-Flash verschleißen), sondern <b>ereignisgesteuert</b>: Das Display wird nur neu beschrieben, wenn sich etwas Wichtiges ändert, und dann <b>ohne Ladebildschirm</b> und nur in den geänderten 4-KB-Blöcken. Uhrzeit bleibt über die Zeitanzeige der Tastatur live.</p>
+      <div class="notice">Nur im <b>USB-Kabel-Modus</b>. Jedes Update schaltet das Display auf die <b>GIF-Ansicht</b>. Am besten die GIF-Ansicht eingestellt lassen, sonst kann die Zeitanzeige kurz durchflackern.</div>
+      <div class="live-stats" id="liveStats"></div>
+      <div class="row">
+        <button class="btn" id="livePushNow">↻ Jetzt einmal aktualisieren</button>
+        <span class="sub" id="liveError"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Szenen &amp; Prioritäten</span><span class="sub">Meldung › Wächter › Spiel › Status › Musik › Countdown › Monitor</span></div>
+      <div class="live-grid" id="liveScenes"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span>🪧 Statusschild</span></div>
+        <p class="sub">Zeigt anderen im Raum, was gerade los ist. Bleibt stehen, bis du es aufhebst.</p>
+        <div class="row" id="liveStatusBtns"></div>
+        <div class="row">
+          <input type="text" id="liveStatusText" placeholder="Eigener Text, z. B. RAID BIS 22 UHR" style="flex:1;">
+          <input type="color" id="liveStatusColor" value="#38bdf8">
+          <button class="btn" id="liveStatusCustom">Zeigen</button>
+          <button class="btn danger" id="liveStatusClear">Aufheben</button>
+        </div>
+        <label class="row" style="font-size:12.5px;"><span class="switch"><input type="checkbox" id="liveHotkeys"><span class="slider"></span></span>
+          Globale Tastenkürzel: <b>Strg+Alt+1…5</b> Status, <b>Strg+Alt+0</b> aufheben</label>
+        <div class="sub" id="liveStatusNow"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🔔 Externe Trigger</span></div>
+        <p class="sub">Andere Programme können Meldungen aufs Display schicken: Home Assistant, Stream Deck, Skripte, CI-Builds, Discord-Bots.</p>
+        <div class="row">
+          <input type="text" id="liveEvTitle" placeholder="Titel" value="Waschmaschine fertig" style="flex:1;">
+          <input type="color" id="liveEvColor" value="#38bdf8">
+        </div>
+        <input type="text" id="liveEvText" placeholder="Text (optional)" value="Programm Baumwolle 60° ist durch.">
+        <div class="row">
+          <select id="liveEvTtl"><option value="5">5 min</option><option value="15" selected>15 min</option><option value="60">60 min</option></select>
+          <select id="liveEvPrio"><option value="normal">normal</option><option value="high">wichtig</option></select>
+          <button class="btn primary" id="liveEvSend">Test-Meldung senden</button>
+          <button class="btn" id="liveEvClear">Meldungen löschen</button>
+        </div>
+        <details><summary>So rufst du es von außen auf</summary>
+          <pre class="code" id="liveCurl"></pre>
+        </details>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span>⚙️ Einstellungen</span></div>
+        <div class="form-grid">
+          <label>Mindestabstand</label>
+          <select id="lsInterval"><option value="120">2 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option></select>
+          <label>Tageslimit Updates</label><input type="number" id="lsCap" min="1" max="1000">
+          <label>Monitor-Rundung</label>
+          <select id="lsStep"><option value="5">5 %</option><option value="10">10 %</option><option value="20">20 %</option><option value="25">25 %</option></select>
+          <label>Meldungen &amp; Wächter</label>
+          <label class="row" style="font-size:12px;"><input type="checkbox" id="lsBypass"> dürfen den Mindestabstand überspringen</label>
+          <label>Weitere Spiele (.exe)</label><input type="text" id="lsGames" placeholder="z. B. javaw.exe, mygame.exe">
+          <label>Pause nach</label><select id="lsBreak"><option value="0">aus</option><option value="60">60 min</option><option value="90">90 min</option><option value="120">120 min</option><option value="180">180 min</option></select>
+          <label>Bilanz anzeigen</label><select id="lsSummary"><option value="10">10 min</option><option value="20">20 min</option><option value="60">60 min</option></select>
+          <label>Warnung GPU ab</label><input type="number" id="lsGpuT" min="0" max="110"><!-- °C -->
+          <label>Warnung RAM ab</label><input type="number" id="lsRam" min="0" max="100">
+          <label>Warnung Laufwerk frei unter</label><input type="number" id="lsDisk" min="0" max="50">
+          <label>Countdown</label>
+          <div class="row"><input type="text" id="lsCdLabel" style="flex:1;"><input type="text" id="lsCdTime" style="width:70px;" placeholder="17:00"></div>
+          <label>Token für Trigger</label><input type="text" id="lsToken" placeholder="leer = kein Token">
+          <label>Akzentfarbe</label><input type="color" id="lsAccent">
+        </div>
+        <div class="row"><button class="btn primary" id="lsSave">Einstellungen speichern</button></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🧮 Flash-Budget &amp; Verlauf</span></div>
+        <p class="sub">Schreibvorgänge je 4-KB-Block des Displays. Der Flash hält typischerweise 10.000–100.000 Löschungen pro Block aus (Chip unbekannt).</p>
+        <div class="sector-bars" id="liveSectors"></div>
+        <div id="liveBudget" class="sub"></div>
+        <div id="liveHistory" style="display:flex;flex-direction:column;gap:5px;"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- TAB 3: GERÄT & BACKUP -->
   <section id="tab-device" class="hidden grid-2">
     <div class="card">
@@ -505,7 +617,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     const t = btn.dataset.tab;
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
-    ['lighting','display','device'].forEach(id => document.getElementById('tab-' + id).classList.toggle('hidden', id !== t));
+    ['lighting','display','live','device'].forEach(id => document.getElementById('tab-' + id).classList.toggle('hidden', id !== t));
   });
 });
 
@@ -1129,6 +1241,180 @@ async function refreshStatus() {
   }
 }
 
+
+// ---------- LIVE-MODUS ----------
+const LIVE_SCENE_TOGGLES = { monitor: 'monitor', game: 'game', summary: 'game', break: 'game', status: 'status', event: 'events', alert: 'alerts', music: 'music', countdown: 'countdown' };
+let liveState = null;
+let livePreviewsLoaded = false;
+let liveTimer = null;
+
+function fmtSec(s) { if (s <= 0) return 'jetzt'; const m = Math.floor(s / 60), r = s % 60; return m ? `${m} min ${r}s` : `${r}s`; }
+
+function renderLiveState(st) {
+  liveState = st;
+  const s = st.settings, b = st.budget;
+  document.getElementById('liveEnabled').checked = !!s.enabled;
+  document.getElementById('liveRunText').textContent = s.enabled ? (st.running ? 'läuft' : 'startet…') : 'aus';
+  const sceneNames = { monitor: 'Monitor', game: 'Game-Session', summary: 'Session-Bilanz', break: 'Pause', status: 'Status', event: 'Meldung', alert: 'Warnung', music: 'Now Playing', countdown: 'Countdown', idle: 'Leerlauf' };
+  const items = [
+    ['Aktuelle Szene', sceneNames[st.last_scene] || '–'],
+    ['Updates heute', `${b.writes_today} / ${b.daily_cap}`],
+    ['Nächstes normales Update', s.enabled ? fmtSec(b.next_allowed_in_sec) : '–'],
+    ['Spiel', st.game ? `${st.game.title} (${st.game.minutes} min)` : '–'],
+    ['Musik', st.music ? `${st.music.artist} – ${st.music.title}` : '–'],
+    ['Warnungen', st.alerts.length ? st.alerts.map(a => `${a.title} ${a.value}`).join(', ') : 'keine'],
+  ];
+  const box = document.getElementById('liveStats');
+  box.innerHTML = '';
+  items.forEach(([k, v]) => {
+    const d = document.createElement('div'); d.className = 'live-stat';
+    const a = document.createElement('small'); a.textContent = k;
+    const c = document.createElement('strong'); c.textContent = v;
+    d.append(a, c); box.appendChild(d);
+  });
+  document.getElementById('liveError').textContent = st.last_error || '';
+  document.getElementById('liveStatusNow').textContent = st.status ? `Aktiv: ${st.status.label}` : 'Kein Status aktiv.';
+  // scene toggles
+  document.querySelectorAll('[data-live-toggle]').forEach(el => { el.checked = !!s.scenes[el.dataset.liveToggle]; });
+  // settings form (only fill when not focused)
+  const set = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) { if (el.type === 'checkbox') el.checked = !!v; else el.value = v; } };
+  set('lsInterval', s.min_interval_sec); set('lsCap', s.daily_cap); set('lsStep', s.monitor_step); set('lsBypass', s.event_bypass_interval);
+  set('lsGames', s.game_extra_exes); set('lsBreak', s.break_after_min); set('lsSummary', s.game_summary_min);
+  set('lsGpuT', s.alert_gpu_temp); set('lsRam', s.alert_ram_pct); set('lsDisk', s.alert_disk_free_pct);
+  set('lsCdLabel', s.countdown_label); set('lsCdTime', s.countdown_time); set('lsToken', s.api_token); set('lsAccent', s.accent);
+  set('liveHotkeys', s.hotkeys);
+  // budget
+  const mx = Math.max(1, ...b.sector_writes);
+  const bars = document.getElementById('liveSectors'); bars.innerHTML = '';
+  b.sector_writes.forEach((n, i) => {
+    const col = document.createElement('div'); col.className = 'sector-col'; col.title = `Block ${i}: ${n}×`;
+    const fill = document.createElement('div'); fill.style.height = Math.round(4 + 56 * n / mx) + 'px';
+    col.appendChild(fill); bars.appendChild(col);
+  });
+  const life = (y) => y == null ? 'noch keine Daten' : (y > 50 ? '> 50 Jahre' : `${y} Jahre`);
+  document.getElementById('liveBudget').innerHTML =
+    `Gesamt ${b.total_writes} Updates · meistgenutzter Block ${b.max_sector_writes}× · Ø ${b.writes_per_day}/Tag<br>` +
+    `Hochrechnung: bei 10.000 Zyklen <b>${life(b.years_at_10k)}</b>, bei 100.000 Zyklen <b>${life(b.years_at_100k)}</b>`;
+  const hist = document.getElementById('liveHistory'); hist.innerHTML = '';
+  st.history.forEach(h => {
+    const r = document.createElement('div'); r.className = 'list-item';
+    const a = document.createElement('span'); a.textContent = `${h[0].slice(11, 16)}  ${sceneNames[h[1]] || h[1]}`;
+    const c = document.createElement('small'); c.style.color = 'var(--muted)'; c.textContent = `${h[2]} Blöcke · ${(h[3] / 1000).toFixed(1)} s`;
+    r.append(a, c); hist.appendChild(r);
+  });
+  renderLiveStatusBtns(st.status_presets);
+  renderLiveCurl(s.api_token);
+}
+
+function renderLiveStatusBtns(presets) {
+  const box = document.getElementById('liveStatusBtns');
+  if (box.dataset.done) return;
+  box.dataset.done = '1';
+  presets.forEach((p, i) => {
+    const b = document.createElement('button'); b.className = 'btn';
+    b.innerHTML = `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${p.color}"></span>`;
+    b.append(` ${p.label}`); b.title = `Strg+Alt+${i + 1}`;
+    b.addEventListener('click', () => liveCall('/api/live/status', { preset: p.id }, `Status: ${p.label}`));
+    box.appendChild(b);
+  });
+}
+
+function renderLiveCurl(token) {
+  const base = `${location.origin}/api/live/event`;
+  const tk = token ? `&token=${encodeURIComponent(token)}` : '';
+  document.getElementById('liveCurl').textContent =
+`# Einfacher Link (Stream Deck „Website öffnen“, Browser, curl):
+${base}?title=Pizza%20ist%20da&text=Bitte%20zur%20T%C3%BCr${tk}
+
+# PowerShell
+Invoke-RestMethod -Method Post -Uri ${base} -ContentType 'application/json' -Body (@{
+  title='Build fertig'; text='main ist grün'; color='#22c55e'; ttl_min=10; priority='normal'; source='CI'${token ? `; token='${token}'` : ''}
+} | ConvertTo-Json)
+
+# Home Assistant (rest_command in configuration.yaml)
+rest_command:
+  k95_meldung:
+    url: "${base}"
+    method: POST
+    content_type: "application/json"
+    payload: '{"title": "{{ title }}", "text": "{{ text }}", "source": "Home Assistant"${token ? `, "token": "${token}"` : ''}}'
+
+# Hinweis: Das Studio lauscht nur auf 127.0.0.1. Für Geräte im Netz
+# uvicorn mit --host 0.0.0.0 starten und einen Token setzen.`;
+}
+
+async function liveCall(url, body, okMsg) {
+  try {
+    const st = await api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    if (st && st.settings) renderLiveState(st);
+    if (okMsg) toast(okMsg);
+    setTimeout(refreshLive, 1500);
+  } catch (e) { toast('Fehler: ' + e.message); }
+}
+
+async function refreshLive() {
+  try { renderLiveState(await api('/api/live/state')); } catch (e) { /* server busy */ }
+}
+
+async function loadLivePreviews() {
+  const d = await api('/api/live/previews');
+  const grid = document.getElementById('liveScenes');
+  grid.innerHTML = '';
+  d.scenes.forEach(sc => {
+    const card = document.createElement('div'); card.className = 'live-card';
+    const img = document.createElement('img'); img.src = sc.preview; img.alt = sc.name;
+    const t = document.createElement('div'); t.className = 'row'; t.style.justifyContent = 'space-between';
+    const n = document.createElement('strong'); n.textContent = sc.name;
+    t.appendChild(n);
+    const key = LIVE_SCENE_TOGGLES[sc.id];
+    if (key && ['monitor', 'game', 'status', 'event', 'alert', 'music', 'countdown'].includes(sc.id)) {
+      const lab = document.createElement('label'); lab.className = 'switch';
+      const inp = document.createElement('input'); inp.type = 'checkbox'; inp.dataset.liveToggle = key;
+      inp.addEventListener('change', () => liveCall('/api/live/settings', { scenes: { [key]: inp.checked } }, `${sc.name}: ${inp.checked ? 'an' : 'aus'}`));
+      const sl = document.createElement('span'); sl.className = 'slider';
+      lab.append(inp, sl); t.appendChild(lab);
+    }
+    const ds = document.createElement('small'); ds.textContent = sc.desc;
+    card.append(img, t, ds); grid.appendChild(card);
+  });
+  livePreviewsLoaded = true;
+  if (liveState) renderLiveState(liveState);
+}
+
+function initLive() {
+  document.getElementById('liveEnabled').addEventListener('change', e =>
+    liveCall('/api/live/enable', { enabled: e.target.checked }, e.target.checked ? '⚡ Live-Modus an' : 'Live-Modus aus'));
+  document.getElementById('livePushNow').addEventListener('click', () => liveCall('/api/live/push-now', {}, 'Update angestoßen'));
+  document.getElementById('liveStatusCustom').addEventListener('click', () => {
+    const label = document.getElementById('liveStatusText').value.trim();
+    if (!label) return toast('Bitte einen Text eingeben');
+    liveCall('/api/live/status', { label: label.toUpperCase(), color: document.getElementById('liveStatusColor').value }, 'Status gesetzt');
+  });
+  document.getElementById('liveStatusClear').addEventListener('click', () => liveCall('/api/live/status/clear', {}, 'Status aufgehoben'));
+  document.getElementById('liveHotkeys').addEventListener('change', e => liveCall('/api/live/settings', { hotkeys: e.target.checked }, e.target.checked ? 'Tastenkürzel aktiv' : 'Tastenkürzel aus'));
+  document.getElementById('liveEvSend').addEventListener('click', () => liveCall('/api/live/event', {
+    title: document.getElementById('liveEvTitle').value, text: document.getElementById('liveEvText').value,
+    color: document.getElementById('liveEvColor').value, ttl_min: +document.getElementById('liveEvTtl').value,
+    priority: document.getElementById('liveEvPrio').value, source: 'Test', token: liveState?.settings?.api_token || '',
+  }, 'Meldung gesendet'));
+  document.getElementById('liveEvClear').addEventListener('click', () => liveCall('/api/live/event/clear', {}, 'Meldungen gelöscht'));
+  document.getElementById('lsSave').addEventListener('click', () => liveCall('/api/live/settings', {
+    min_interval_sec: +document.getElementById('lsInterval').value, daily_cap: +document.getElementById('lsCap').value,
+    monitor_step: +document.getElementById('lsStep').value, event_bypass_interval: document.getElementById('lsBypass').checked,
+    game_extra_exes: document.getElementById('lsGames').value, break_after_min: +document.getElementById('lsBreak').value,
+    game_summary_min: +document.getElementById('lsSummary').value, alert_gpu_temp: +document.getElementById('lsGpuT').value,
+    alert_ram_pct: +document.getElementById('lsRam').value, alert_disk_free_pct: +document.getElementById('lsDisk').value,
+    countdown_label: document.getElementById('lsCdLabel').value, countdown_time: document.getElementById('lsCdTime').value,
+    api_token: document.getElementById('lsToken').value.trim(), accent: document.getElementById('lsAccent').value,
+  }, 'Einstellungen gespeichert'));
+  document.querySelector('.nav-btn[data-tab="live"]').addEventListener('click', () => {
+    refreshLive();
+    if (!livePreviewsLoaded) loadLivePreviews();
+  });
+  clearInterval(liveTimer);
+  liveTimer = setInterval(() => { if (!document.getElementById('tab-live').classList.contains('hidden')) refreshLive(); }, 5000);
+}
+
 async function init() {
   const d = await api('/api/init');
   keys = d.keys;
@@ -1143,12 +1429,14 @@ async function init() {
   const urlLang = params.get('lang');
   applyLang((urlLang === 'en' || urlLang === 'de') ? urlLang : curLang);
   const urlTab = params.get('tab');
-  if (urlTab && ['lighting', 'display', 'device'].includes(urlTab)) {
-    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === urlTab));
-    ['lighting', 'display', 'device'].forEach(t => {
+  if (urlTab && ['lighting', 'display', 'live', 'device'].includes(urlTab)) {
+    document.querySelectorAll('.nav-btn').forEach(x => x.classList.toggle('active', x.dataset.tab === urlTab));
+    ['lighting', 'display', 'live', 'device'].forEach(t => {
       document.getElementById('tab-' + t).classList.toggle('hidden', t !== urlTab);
     });
   }
+  initLive();
+  if (urlTab === 'live') { refreshLive(); loadLivePreviews(); }
   await refreshStatus();
   await loadProfiles();
   await refreshDisplayPreviews();

@@ -184,6 +184,8 @@ class K95Core:
 
     def __init__(self):
         self._lock = threading.RLock()
+        self.full_upload_frame0: Optional[bytes] = None
+        self.full_upload_seq = 0
         self._handle: Optional[int] = None
         self.transport: Optional[str] = None  # "wireless" or "wired"
         self.fw_version: int = 0
@@ -541,6 +543,72 @@ class K95Core:
             pkt_idx += 1
         return True
 
+    # ---------- Silent partial update (no "Loading %" screen) ----------
+    # Verified 2026-12-14 (PROTOCOL.md §4.6): 0x0C packets WITHOUT a 0x0D start are written silently
+    # into frame 0; a lone 0x0D commit (flag=0) reloads the GIF view. The module's flash erases in
+    # 4 KB sectors = 8 packets, so only whole 8-packet groups are ever rewritten.
+
+    SECTOR_BYTES = 4096
+    FRAME_BYTES = SCREEN_W * SCREEN_H * 2          # 64800
+    FRAME_PKTS = (FRAME_BYTES + 511) // 512        # 127
+    FRAME_SECTORS = (FRAME_BYTES + 4095) // 4096   # 16
+
+    def _u_drain_acks(self):
+        while self._u_read_input_ack(timeout_ms=25):
+            pass
+
+    def _u_send_screen_packet(self, pkt_idx: int, rgb565: bytes, frame_idx: int = 0) -> bool:
+        off = pkt_idx * 512
+        chunk = rgb565[off: off + 512]
+        buf = (ctypes.c_ubyte * 520)()
+        buf[0], buf[1], buf[2], buf[3], buf[4], buf[5] = 0x09, 0x0C, 0x00, frame_idx & 0xFF, pkt_idx & 0xFF, 0x00
+        buf[6], buf[7] = len(chunk) & 0xFF, (len(chunk) >> 8) & 0xFF
+        for i, b in enumerate(chunk):
+            buf[8 + i] = b
+        for _ in range(4):
+            if not hid.HidD_SetFeature(ctypes.c_void_p(self._handle), buf, 520):
+                time.sleep(0.05)
+                continue
+            ack = self._u_read_input_ack(timeout_ms=1500)
+            if ack is not None and ack[3] == 1 and ack[4] == (pkt_idx & 0xFF):
+                return True
+            time.sleep(0.03)
+        return False
+
+    @classmethod
+    def changed_sectors(cls, new_raw: bytes, old_raw: Optional[bytes]) -> List[int]:
+        if old_raw is None or len(old_raw) != len(new_raw):
+            return list(range(cls.FRAME_SECTORS))
+        S = cls.SECTOR_BYTES
+        return [s for s in range(cls.FRAME_SECTORS) if new_raw[s * S:(s + 1) * S] != old_raw[s * S:(s + 1) * S]]
+
+    def silent_update_frame(self, img: Image.Image, prev_raw: Optional[bytes] = None) -> dict:
+        """Write only the changed 4 KB sectors of frame 0, then commit. No Loading screen.
+        Returns {"raw": new rgb565, "sectors": [...], "ms": duration}. USB wired only.
+        Note: the commit switches the keyboard to the GIF view and leaves a 1-frame GIF."""
+        raw = self.image_to_rgb565_be(img)
+        sectors = self.changed_sectors(raw, prev_raw)
+        if not sectors:
+            return {"raw": raw, "sectors": [], "ms": 0}
+
+        def _do():
+            if self.transport != "wired" or self._handle is None:
+                if self.connect(prefer="wired") != "wired":
+                    raise RuntimeError("Stilles Display-Update benötigt den USB-Kabel-Modus.")
+            t0 = time.perf_counter()
+            self._u_drain_acks()
+            for s in sectors:
+                for pkt in range(s * 8, min(s * 8 + 8, self.FRAME_PKTS)):
+                    if not self._u_send_screen_packet(pkt, raw):
+                        raise RuntimeError(f"Paket {pkt} wurde nicht bestätigt.")
+            time.sleep(0.05)
+            if not self._u_set_gif_param(0, 1, 120, flag=0):
+                raise RuntimeError("Commit (0x0D flag=0) nicht bestätigt.")
+            return {"raw": raw, "sectors": sectors, "ms": int((time.perf_counter() - t0) * 1000)}
+
+        with self._lock:
+            return self._with_retry(_do, prefer="wired")
+
     def upload_display_images(self, images: List[Image.Image], delay_ms: int = 120, gif_idx: int = 0) -> bool:
         """Upload 1..40 images (240x135 RGB565 Big-Endian) to K95 TFT Display (auto-reconnects Wired USB)."""
         images = images[:MAX_SCREEN_FRAMES]
@@ -572,7 +640,12 @@ class K95Core:
             self._u_set_gif_param(gif_idx, n, delay_ms, flag=0 if ok else 2)
             if not ok:
                 self.close()
+                self.full_upload_frame0 = None
+                self.full_upload_seq += 1
                 raise RuntimeError("Display-Frame-Übertragung unterbrochen.")
+            # Lets the live engine know what frame 0 now holds (for sector diffing).
+            self.full_upload_frame0 = frames_raw[0]
+            self.full_upload_seq += 1
             return True
 
         with self._lock:

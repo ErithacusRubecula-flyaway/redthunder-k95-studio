@@ -17,3 +17,9 @@ k95_driver.py
 Thumbs.db
 .vscode/
 .idea/
+
+# Live mode runtime state
+live_settings.json
+live_state.json
+live_last_frame.bin
+*.tmp

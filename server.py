@@ -16,7 +16,7 @@ import os
 import threading
 from typing import Dict, List, Optional, Tuple
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageSequence
@@ -30,6 +30,7 @@ from display_studio import (
 )
 from display_themes import SystemTelemetry, THEMES as TELEMETRY_THEMES, render_dashboard
 from k95_core import HW_LED_MODES, K95Core, LIGHT_HW, MAX_SCREEN_FRAMES
+from live_engine import LiveEngine
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
@@ -101,6 +102,7 @@ class OptionalTelemetryAutoPush:
 
 
 telemetry_auto = OptionalTelemetryAutoPush()
+live = LiveEngine(core, telemetry, upload_state)
 
 CALM_PRESETS = [
     {
@@ -606,3 +608,97 @@ def api_profiles_delete(profile_id: str):
 
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+# ---------- Silent Live Mode (event-driven, flash-budgeted) ----------
+
+class LiveEnableReq(BaseModel):
+    enabled: bool
+
+
+class LiveStatusReq(BaseModel):
+    preset: Optional[str] = None
+    label: str = ""
+    sub: str = ""
+    color: str = ""
+    icon: str = "dot"
+
+
+class LiveEventReq(BaseModel):
+    title: str
+    text: str = ""
+    color: str = "#38bdf8"
+    icon: str = "bell"
+    ttl_min: Optional[float] = None
+    priority: str = "normal"
+    source: str = ""
+    token: str = ""
+
+
+def _check_token(token: str):
+    need = live.settings.get("api_token") or ""
+    if need and token != need:
+        raise HTTPException(status_code=401, detail="Falscher oder fehlender Token.")
+
+
+@app.get("/api/live/state")
+def api_live_state():
+    return live.snapshot()
+
+
+@app.post("/api/live/enable")
+def api_live_enable(req: LiveEnableReq):
+    if req.enabled and telemetry_auto.enabled:
+        telemetry_auto.configure(False, telemetry_auto.theme_id, telemetry_auto.layer, telemetry_auto.interval_sec,
+                                 telemetry_auto.accent, telemetry_auto.show_pct)
+    live.set_enabled(req.enabled)
+    return live.snapshot()
+
+
+@app.post("/api/live/settings")
+def api_live_settings(patch: Dict):
+    live.update_settings(dict(patch))
+    return live.snapshot()
+
+
+@app.get("/api/live/previews")
+def api_live_previews():
+    return {"scenes": [{"id": i, "name": n, "desc": d, "preview": _png_data_url(im)} for i, n, d, im in live.previews()]}
+
+
+@app.post("/api/live/status")
+def api_live_status(req: LiveStatusReq):
+    live.set_status(req.preset, req.label, req.sub, req.color, req.icon)
+    return live.snapshot()
+
+
+@app.post("/api/live/status/clear")
+def api_live_status_clear():
+    live.clear_status()
+    return live.snapshot()
+
+
+@app.post("/api/live/event")
+def api_live_event(req: LiveEventReq, request: Request):
+    _check_token(req.token or request.headers.get("x-k95-token", ""))
+    return {"ok": True, **live.add_event(req.title, req.text, req.color, req.icon, req.ttl_min, req.priority, req.source)}
+
+
+@app.get("/api/live/event")
+def api_live_event_get(title: str, text: str = "", color: str = "#38bdf8", icon: str = "bell",
+                       ttl_min: Optional[float] = None, priority: str = "normal", source: str = "", token: str = ""):
+    """Simple trigger for tools that can only open a URL (Stream Deck, browser bookmarks, curl)."""
+    _check_token(token)
+    return {"ok": True, **live.add_event(title, text, color, icon, ttl_min, priority, source)}
+
+
+@app.post("/api/live/event/clear")
+def api_live_event_clear():
+    live.clear_events()
+    return live.snapshot()
+
+
+@app.post("/api/live/push-now")
+def api_live_push_now():
+    live.force_push()
+    return live.snapshot()

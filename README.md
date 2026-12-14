@@ -121,6 +121,26 @@ Then open **[http://127.0.0.1:8765](http://127.0.0.1:8765)** in your browser.
 
 ---
 
+## Silent Live Mode (event-driven display)
+
+A true per-second live view would wear out the display flash. The **⚡ Live-Modus** tab instead rewrites the screen only when something meaningful happens, **without the `Loading %` screen** and only in the changed 4 KB flash sectors (`0x0C` without start + `0x0D` commit, see `PROTOCOL.md` §4.6). USB cable only; every update switches the keyboard to the GIF view. The keyboard's own clock view stays live.
+
+Scenes, highest priority first:
+
+| Scene | Trigger |
+|---|---|
+| External event | `POST /api/live/event` or `GET /api/live/event?title=…` (Home Assistant, Stream Deck, scripts, CI). Expires after a TTL. |
+| Watchdog | GPU temperature, RAM or system drive above a threshold |
+| Game session / summary / break | Game detected (Steam/Epic/Xbox/Riot paths or known exes): "GAME ON" sign, summary after playing, break reminder after N minutes |
+| Status sign | "Nicht stören", "Im Meeting", … via UI or global hotkeys Ctrl+Alt+1…5 (Ctrl+Alt+0 clears) |
+| Now playing | Spotify track change (window title, no extra packages) |
+| Countdown | Target time, remaining time rounded to 30 min |
+| Calm monitor | CPU/GPU/RAM rounded to 10 %, written only on real changes |
+
+Flash budget: minimum interval between normal updates (default 5 min; events, alerts and manual status may skip it), daily cap (default 120), per-sector write counter with lifetime estimate. Settings and counters live in `live_settings.json` / `live_state.json` (not committed).
+
+---
+
 ## Project Structure
 
 ```text
@@ -128,6 +148,8 @@ redthunder-k95-studio/
 ├── k95_core.py            # Verified dual-mode HID driver (USB 258A:019D + 2.4 GHz 258A:0150)
 ├── display_studio.py      # 240×135 animated Hardware-GIF & static design render engine
 ├── server.py              # FastAPI local backend
+├── live_engine.py         # Silent live mode: scene priority, watchers, flash budget
+├── live_scenes.py         # 240×135 live scenes (monitor, game, status, events, …)
 ├── static/index.html      # Single-file DE/EN web UI
 ├── start_k95_studio.bat   # 1-click Windows launcher
 ├── PROTOCOL.md            # Reverse-engineered SinoWealth / BYCOMBO4 HID documentation

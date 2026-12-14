@@ -1,0 +1,30 @@
+# RedThunder K95 Studio
+
+> Unofficial open-source Windows software (Python, FastAPI, local web UI) for the RedThunder K95 wireless mechanical keyboard and its 240×135 TFT screen. Replaces the stock OemDrv.exe. Includes a reverse-engineered HID protocol (USB VID 0x258A PID 0x019D, 2.4 GHz dongle VID 0x258A PID 0x0150) and a silent screen update without the "Loading %" screen. Hobby and research project, MIT licence, not affiliated with RedThunder.
+
+Key facts:
+
+- Device: RedThunder K95, SinoWealth MCU (BYCOMBO4 family, Fw=26, firmware 0x3004) bridging to a separate display module; same USB ID as the YD-Y65S.
+- Features: calm warm/neutral-white lighting with 4 zones stored in keyboard flash; image and animated GIF upload (up to 40 frames) to the 240×135 screen; clock sync; lighting backup/restore; event-driven "live mode" (smart-home messages via HTTP, game session detection, status sign with global hotkeys, hardware warnings, Spotify now playing, countdown, rounded system monitor).
+- Silent update: send 0x0C frame packets (512 B, frame_idx 0) without the 0x0D upload start, then only a 0x0D commit (flag=0). Write whole 4 KB flash sectors (8 packets). ~72 ms per packet, ~9 s per full frame.
+- Limits: no real-time framebuffer (every image goes to flash, so no per-second updates); no image upload over the 2.4 GHz dongle or Bluetooth (only lighting and clock sync); the keyboard's clock page never shows CPU/RAM; sending 0x0B while the GIF view is shown makes battery/speaker icons flicker.
+- Safety: the driver never touches the typing interface and blocks ResetDevice (0x11 USB, 0x06 2.4 GHz) and firmware flashing.
+- HTTP trigger: GET or POST http://127.0.0.1:8765/api/live/event with title, text, color, ttl_min, priority, token.
+
+## Docs
+
+- [README](README.md): overview, compatibility, quick start, FAQ
+- [PROTOCOL.md](PROTOCOL.md): HID command reference for USB and 2.4 GHz, display upload, silent partial update
+- [RESEARCH.md](RESEARCH.md): live-display investigation, hypotheses tested, results, flash-wear estimates
+
+## Code
+
+- [k95_core.py](k95_core.py): HID driver and silent_update_frame
+- [live_engine.py](live_engine.py): live mode logic, scene priority, flash budget
+- [live_scenes.py](live_scenes.py): 240×135 scene renderer
+- [server.py](server.py): FastAPI endpoints (/api/live/*, lighting, display, backup)
+
+## Optional
+
+- [probes/live_display/](probes/live_display/): test scripts used in the research
+- [YD-Y65S research (adam-ikari/y65s_cfw)](https://github.com/adam-ikari/y65s_cfw): related keyboard with the same USB ID

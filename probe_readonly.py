@@ -142,7 +142,7 @@ def main():
         print(f"Custom Per-Key RGB (0x86, 378B): non-zero bytes={sum(1 for b in game_rgb if b != 0)}")
 
         # Save backup!
-        backup_dir = r"C:\Users\felix\Documents\antigravity\charming-hypatia\k95-studio\backups"
+        backup_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backups")
         os.makedirs(backup_dir, exist_ok=True)
         backup_path = os.path.join(backup_dir, "k95_initial_backup.json")
         with open(backup_path, "w", encoding="utf-8") as f:

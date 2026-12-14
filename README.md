@@ -2,168 +2,223 @@
 
 # RedThunder K95 Studio
 
-**Open-source, calm & reliable replacement for the stock RedThunder K95 software (`OemDrv.exe`)**  
-*Dual-mode USB Wired + 2.4 GHz Wireless driver • Calm Zone Lighting • Zero-Loading 240×135 TFT Display Studio • DE / EN UI*
+**Open-source Windows software for the RedThunder K95 keyboard and its 240×135 TFT screen, plus a reverse-engineered HID protocol and a silent display update with no "Loading %" screen.**
 
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=for-the-badge&logo=windows)](https://github.com/felixklostermann-afk/redthunder-k95-studio)
+*Calm zone lighting · Custom images and GIFs for the keyboard display · Event-driven "live" screen (smart home, game sessions, status sign) · USB `258A:019D` and 2.4 GHz `258A:0150`*
+
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=for-the-badge&logo=windows)](#quick-start-windows)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)](LICENSE)
-[![Hardware](https://img.shields.io/badge/HID-258A%3A019D%20%7C%20258A%3A0150-e8d5b7?style=for-the-badge)](PROTOCOL.md)
+[![HID](https://img.shields.io/badge/HID-258A%3A019D%20%7C%20258A%3A0150-e8d5b7?style=for-the-badge)](PROTOCOL.md)
+[![Status](https://img.shields.io/badge/Status-Hobby%20%2F%20research-f59e0b?style=for-the-badge)](#project-status-honest-summary)
 
 <br/>
 
-<img src="docs/screenshots/display-showcase.gif" alt="RedThunder K95 240x135 Animated Hardware GIF Showcase" width="100%"/>
-
-*Upload once over USB → loops autonomously from onboard Flash on **USB, 2.4 GHz & Bluetooth** with **zero** "Loading %" screens.*
+<img src="docs/screenshots/display-showcase.gif" alt="RedThunder K95 keyboard 240x135 TFT display showing a custom animated GIF uploaded with K95 Studio" width="100%"/>
 
 </div>
 
 ---
 
-## Why RedThunder K95 Studio?
+## At a glance
 
-The stock vendor software (`OemDrv.exe`) for the **RedThunder K95** is clunky, aggressively RGB-focused, and unreliable when switching between **USB Wired**, **2.4 GHz Wireless**, and **Bluetooth**.
+- **What:** an unofficial replacement for `OemDrv.exe`, the stock Windows software of the **RedThunder K95** wireless mechanical keyboard, and documentation of its HID protocol.
+- **Device:** RedThunder K95 with a 240×135 colour TFT screen and volume wheel. USB `VID 0x258A / PID 0x019D` (firmware `0x3004`), 2.4 GHz dongle `VID 0x258A / PID 0x0150`. SinoWealth MCU (BYCOMBO4 family, `Fw=26`) plus a separate display module, same USB ID as the YD-Y65S.
+- **What works:** calm lighting and 4 zones, image and GIF upload, clock sync, backup, and a **silent screen update without the "Loading %" screen** (found in this project).
+- **What does not work:** a real-time per-second display (flash wear), any image upload over the 2.4 GHz dongle or Bluetooth, CPU/RAM on the keyboard's own clock page.
+- **Stack:** Python 3.10+, FastAPI, Pillow, psutil, Windows HID; local web UI at `http://127.0.0.1:8765`.
+- **Status:** hobby and research project, MIT licence, not affiliated with RedThunder.
 
-**RedThunder K95 Studio** is built from scratch on a clean, reverse-engineered dual-transport HID driver ([PROTOCOL.md](PROTOCOL.md)):
+---
 
-- **Calm, distraction-free lighting:** Warm-white & neutral-white presets + 4-zone control (*Main Block*, *F-Row*, *Arrow Keys*, *Numpad*) written permanently to onboard Flash — stays intact even when you switch to **Bluetooth** on another PC. All 18 flashy vendor RGB effects are neatly tucked away behind an optional toggle.
-- **Zero-Loading 240×135 TFT Display Studio:** Generate & upload seamless **animated Hardware GIFs** (6 built-in themes + custom PNG/JPG/WEBP/GIF uploader up to 40 frames) or crisp static designs once over USB — then let the keyboard play them locally forever without any loading interruptions.
-- **Silent Clock Sync (`0x0B`):** Syncs your exact system time to the K95's native clock screen silently over **both USB Wired and 2.4 GHz**.
-- **Hot-Plug Resilient & Safe by Design:** Auto-reconnects when switching USB ↔ 2.4 GHz, includes 1-click onboard Flash Backup/Restore, and **hard-blocks** `ResetDevice` and firmware flashing so your keyboard can never be bricked.
-- **Bilingual (`DE | EN`):** Instant language switcher in the header.
+## What is this?
+
+The **RedThunder K95** is a wireless mechanical keyboard (USB, 2.4 GHz dongle, Bluetooth) with a small **240×135 colour TFT screen** and a volume wheel. Its stock Windows software (`OemDrv.exe`) is RGB-heavy and clunky.
+
+**RedThunder K95 Studio** replaces it with a small local web app, written from scratch on top of a reverse-engineered HID driver:
+
+- **Calm lighting:** warm-white and neutral-white presets plus 4 zones (main block, F-row, arrows, numpad), stored in the keyboard's flash so they stay when you switch to 2.4 GHz or Bluetooth.
+- **Display studio:** upload your own images or animated GIFs (up to 40 frames) to the keyboard screen, or pick one of the built-in designs.
+- **Silent live mode:** redraws the screen **without the "Loading %" screen** when something worth showing happens: a smart-home alert, a game session, a status sign, a hardware warning. See [Silent live mode](#silent-live-mode).
+- **Clock sync** for the keyboard's own clock page (USB and 2.4 GHz).
+- **Backup and restore** of the keyboard's lighting configuration.
+- **Safe by design:** typing is never touched; reset and firmware flashing are blocked in the driver.
+
+The research behind it is documented in detail: [`PROTOCOL.md`](PROTOCOL.md) (HID protocol) and [`RESEARCH.md`](RESEARCH.md) (what was tried, what works and what does not).
+
+---
+
+## Project status (honest summary)
+
+This is a **hobby and reverse-engineering project**. Lighting, image upload and the protocol work well. The "live display" works too, but with real limits that make it a niche feature rather than an everyday system monitor:
+
+| Question | Answer |
+|---|---|
+| Can the screen show live CPU/GPU stats every second? | **No.** Every image change is written to the display module's flash. Per-second updates would wear it out. |
+| Can it update without the "Loading %" screen? | **Yes.** Discovered in this project: write only the changed 4 KB flash sectors, then send a commit ([details](PROTOCOL.md#46-silent-partial-update-no-loading-screen)). |
+| How fast is an update? | ~0.6 s per changed sector, ~9 s for a full scene change. |
+| Does it work over the 2.4 GHz dongle? | **No.** Image upload is USB-cable only. Over 2.4 GHz only lighting and clock sync work; the last image stays on screen. |
+| What is it good for, then? | Occasional, meaningful messages: "washing machine done" from Home Assistant, a do-not-disturb sign, a build result, a GPU temperature warning. |
 
 ---
 
 ## Screenshots
 
-### 1. Calm Lighting & Zone Control (USB + 2.4 GHz + Bluetooth Flash Persistence)
-<img src="docs/screenshots/lighting-zones.png" alt="K95 Studio Lighting and Zone Control" width="100%"/>
+### Calm lighting and zone control
+<img src="docs/screenshots/lighting-zones.png" alt="K95 Studio calm warm white lighting and 4-zone control for the RedThunder K95" width="100%"/>
 
-### 2. Zero-Loading 240×135 Display Studio & Silent Clock Sync
-<img src="docs/screenshots/display-studio.png" alt="K95 Studio Zero-Loading Display Studio" width="100%"/>
+### Display studio (240×135)
+<img src="docs/screenshots/display-studio.png" alt="K95 Studio display designer uploading images and GIFs to the RedThunder K95 TFT screen" width="100%"/>
 
-### 3. Device Parameters (Sleep, Debounce) & Onboard Flash Backup / Restore
-<img src="docs/screenshots/device-backup.png" alt="K95 Studio Device Settings and Backups" width="100%"/>
+### Silent live mode
+<img src="docs/screenshots/live-mode.png" alt="K95 Studio live mode tab with scenes, status sign, external triggers and flash wear budget" width="100%"/>
 
----
+### Live scenes as shown on the keyboard
+<img src="docs/screenshots/live-scenes.png" alt="RedThunder K95 live display scenes: system monitor, game session, session summary, break reminder, status sign, smart home message, warning, now playing, countdown" width="100%"/>
 
-## Honest Hardware Compatibility Matrix
-
-No marketing fluff — here is exactly what the RedThunder K95 hardware supports across all three connection modes:
-
-| Feature | **USB Wired (`258A:019D`)** | **2.4 GHz Dongle (`258A:0150`)** | **Bluetooth** | **Shows `Loading %`?** |
-|---|---|---|---|---|
-| **Calm White & 4-Zone Lighting** | ✅ Instant | ✅ Instant | ✅ Persists in Flash | ❌ No |
-| **Sleep Timer & Debounce** | ✅ Instant | ✅ Instant | ✅ Persists in Flash | ❌ No |
-| **Native Clock Sync (`0x0B`)** | ✅ Silent | ✅ Silent | ⏱️ Runs on local RTC | ❌ **No (100% silent)** |
-| **Custom Static Design / Animated Hardware GIF** | ✅ One-time upload (~9 s/frame) | ✅ Loops from Flash | ✅ Loops from Flash | ⚠️ Only once during upload |
-| **Firmware Flash / Factory Reset** | 🛡️ Hard-blocked | 🛡️ Hard-blocked | — | — |
-
-> **Why no 60 FPS live CPU/RAM video stream?**  
-> The K95's SinoWealth controller has no volatile pixel framebuffer over HID — every custom graphic upload (`0x0D` + `0x0C`) writes to onboard Flash and forces the firmware's own `Loading 0%..100%` screen (~9 s/frame). Therefore, K95 Studio intentionally focuses on **one-time animated Hardware GIFs / static designs** and **silent `0x0B` clock sync** for a clean, distraction-free desk experience.
+### Device settings and backup
+<img src="docs/screenshots/device-backup.png" alt="K95 Studio device settings, sleep timer, debounce and flash backup" width="100%"/>
 
 ---
 
-## Visual Roadmap
+## Compatibility
 
-```mermaid
-flowchart LR
-    classDef done fill:#132a1e,stroke:#22c55e,color:#e6edf3,stroke-width:2px
-    classDef next fill:#2b2313,stroke:#e8d5b7,color:#e6edf3,stroke-width:2px
-    classDef future fill:#161b22,stroke:#38bdf8,color:#c9d1d9,stroke-width:1.5px,stroke-dasharray: 4 3
+| Feature | USB cable (`258A:019D`) | 2.4 GHz dongle (`258A:0150`) | Bluetooth |
+|---|---|---|---|
+| Lighting presets and zones | ✅ | ✅ | keeps what was stored |
+| Sleep timer, debounce | ✅ | ✅ | keeps what was stored |
+| Clock sync (`0x0B`) | ✅ silent | ✅ silent | keyboard clock keeps running |
+| Image / GIF upload | ✅ (~9 s per frame) | ❌ | shows the stored image |
+| Silent live mode | ✅ | ❌ | ❌ |
+| Firmware flash / factory reset | 🛡️ blocked | 🛡️ blocked | — |
 
-    M1["✅ v0.1 Core Driver<br/>Dual-Mode USB + 2.4 GHz<br/>Safe HID + Backup/Restore"]:::done
-    M2["✅ v0.2 Calm Lighting<br/>4-Zone Flash Control<br/>Warm/Neutral White Presets"]:::done
-    M3["✅ v0.3 Display Studio<br/>Animated Hardware GIFs<br/>Silent 0x0B Clock + DE/EN"]:::done
-    M4["🚧 v0.4 Keymap & Macros<br/>Standard / FN1 / FN2 / Tap<br/>Safe Macro Editor"]:::next
-    M5["🚧 v0.5 Standalone .exe<br/>Native Desktop Window<br/>Windows System Tray"]:::next
-    M6["🔮 v1.0 Cross-Platform<br/>Linux & macOS hidapi<br/>Community Theme Packs"]:::future
-
-    M1 --> M2 --> M3 --> M4 --> M5 --> M6
-```
-
-| Milestone | Status | Highlights |
-|---|---|---|
-| **v0.1 — Dual-Mode HID Core** | ✅ Shipped | Verified `CDevG5KB` (USB `0x019D`) & `CDev3632` (2.4 GHz `0x0150`), Hot-Plug auto-reconnect, hard-blocked `ResetDevice` |
-| **v0.2 — Calm Zone Lighting** | ✅ Shipped | 6 calm presets, 4-zone editor, custom profiles, Flash persistence for Bluetooth |
-| **v0.3 — Zero-Loading Display Studio** | ✅ Shipped | 6 animated Hardware GIFs, 4 static designs, custom PNG/JPG/GIF uploader with live 240×135 preview, silent `0x0B` clock sync, DE/EN UI |
-| **v0.4 — Keymap & Macro Editor** | 🚧 Planned | Read/backup/edit `Standard`, `FN1`, `FN2`, `Tap` layers (`0x03/0x83`) & Macros (`0x05/0x85`) |
-| **v0.5 — Standalone `.exe` + Tray** | 🚧 Planned | 1-click Windows `.exe` release (PyInstaller + `pywebview` / System Tray, no Python required) |
-| **v1.0 — Linux & macOS Support** | 🔮 Future | Cross-platform HID backend via `hidapi` + community display packs |
+Tested on firmware `0x3004` (USB) / `0x0209` (dongle). The keyboard uses a SinoWealth MCU (`Fw=26`, BYCOMBO4 family) that bridges to a separate display module, the same USB ID as the **YD-Y65S** ([adam-ikari/y65s_cfw](https://github.com/adam-ikari/y65s_cfw)). Other keyboards with `258A:019D` may work in parts; reports are welcome.
 
 ---
 
-## Quick Start (Windows)
+## Silent live mode
 
-### Prerequisites
-- Windows 10 / 11
-- Python 3.10+
-- RedThunder K95 connected via **USB Wired** or **2.4 GHz Dongle**
-- Make sure the stock `OemDrv.exe` is **closed** (to avoid competing HID handles)
-
-### Installation & Launch
-```powershell
-git clone https://github.com/felixklostermann-afk/redthunder-k95-studio.git
-cd redthunder-k95-studio
-
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-
-# Launch K95 Studio (opens http://127.0.0.1:8765)
-.\start_k95_studio.bat
-```
-
-Or start manually:
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8765
-```
-Then open **[http://127.0.0.1:8765](http://127.0.0.1:8765)** in your browser.
-
----
-
-## Silent Live Mode (event-driven display)
-
-A true per-second live view would wear out the display flash. The **⚡ Live-Modus** tab instead rewrites the screen only when something meaningful happens, **without the `Loading %` screen** and only in the changed 4 KB flash sectors (`0x0C` without start + `0x0D` commit, see `PROTOCOL.md` §4.6). USB cable only; every update switches the keyboard to the GIF view. The keyboard's own clock view stays live.
+A per-second live view would wear out the display flash, so the **⚡ Live mode** tab is **event-driven**: it only redraws when the content changes, and only the changed 4 KB sectors.
 
 Scenes, highest priority first:
 
-| Scene | Trigger |
+| Scene | When it shows |
 |---|---|
-| External event | `POST /api/live/event` or `GET /api/live/event?title=…` (Home Assistant, Stream Deck, scripts, CI). Expires after a TTL. |
-| Watchdog | GPU temperature, RAM or system drive above a threshold |
-| Game session / summary / break | Game detected (Steam/Epic/Xbox/Riot paths or known exes): "GAME ON" sign, summary after playing, break reminder after N minutes |
-| Status sign | "Nicht stören", "Im Meeting", … via UI or global hotkeys Ctrl+Alt+1…5 (Ctrl+Alt+0 clears) |
-| Now playing | Spotify track change (window title, no extra packages) |
-| Countdown | Target time, remaining time rounded to 30 min |
-| Calm monitor | CPU/GPU/RAM rounded to 10 %, written only on real changes |
+| **External message** | Sent by another program (see below). Expires after a set time. |
+| **Warning** | GPU temperature, RAM use or free disk space crosses a threshold; disappears when back to normal. |
+| **Game session** | A game is detected (Steam, Epic, Xbox, Riot folders or known executables): "GAME ON" sign, session summary afterwards (play time, max GPU temp, average GPU load), break reminder after N minutes. |
+| **Status sign** | "Do not disturb", "In a meeting", "Gaming", "Focus", "Back soon" or your own text. From the app or with global hotkeys `Ctrl+Alt+1…5` (`Ctrl+Alt+0` clears). |
+| **Now playing** | Spotify track title (read from the window title, no API key). Off by default. |
+| **Countdown** | Target time with remaining time, rounded to 30 minutes. |
+| **Calm monitor** | CPU / GPU / RAM rounded to 10 %, redrawn only on real changes. |
 
-Flash budget: minimum interval between normal updates (default 5 min; events, alerts and manual status may skip it), daily cap (default 120), per-sector write counter with lifetime estimate. Settings and counters live in `live_settings.json` / `live_state.json` (not committed).
+**Flash budget:** minimum interval between normal updates (default 5 minutes; messages, warnings and your status sign may skip it), a daily cap (default 120), and a per-sector write counter with a lifetime estimate at 10,000 and 100,000 erase cycles.
+
+### Send a message from anywhere (Home Assistant, Stream Deck, scripts)
+
+```text
+GET  http://127.0.0.1:8765/api/live/event?title=Washing%20machine&text=Programme%20finished
+POST http://127.0.0.1:8765/api/live/event   {"title": "...", "text": "...", "color": "#22c55e", "ttl_min": 10, "token": "..."}
+```
+
+PowerShell:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/api/live/event -ContentType 'application/json' -Body (@{ title='Build finished'; text='main is green'; ttl_min=10 } | ConvertTo-Json)
+```
+
+Home Assistant (`configuration.yaml`):
+
+```yaml
+rest_command:
+  k95_message:
+    url: "http://YOUR-PC:8765/api/live/event"
+    method: POST
+    content_type: "application/json"
+    payload: '{"title": "{{ title }}", "text": "{{ text }}", "source": "Home Assistant", "token": "YOUR-TOKEN"}'
+```
+
+The studio listens on `127.0.0.1` only. For devices on your network start it with `--host 0.0.0.0` and set a token in the live-mode settings.
+
+**Known quirks:** every update switches the keyboard to its GIF view. Keep the GIF view selected; if the battery or speaker icon of the clock page flickers through, turn the volume wheel once. The live-mode tab and scene texts are currently German.
 
 ---
 
-## Project Structure
+## Quick start (Windows)
 
-```text
-redthunder-k95-studio/
-├── k95_core.py            # Verified dual-mode HID driver (USB 258A:019D + 2.4 GHz 258A:0150)
-├── display_studio.py      # 240×135 animated Hardware-GIF & static design render engine
-├── server.py              # FastAPI local backend
-├── live_engine.py         # Silent live mode: scene priority, watchers, flash budget
-├── live_scenes.py         # 240×135 live scenes (monitor, game, status, events, …)
-├── static/index.html      # Single-file DE/EN web UI
-├── start_k95_studio.bat   # 1-click Windows launcher
-├── PROTOCOL.md            # Reverse-engineered SinoWealth / BYCOMBO4 HID documentation
-└── docs/screenshots/      # UI screenshots & animated GIF showcase
+Requirements: Windows 10/11, Python 3.10+, the K95 connected by USB cable (or the 2.4 GHz dongle for lighting only). Close the stock `OemDrv.exe` first so the two programs do not compete for the device.
+
+```powershell
+git clone https://github.com/felixklostermann-afk/redthunder-k95-studio.git
+cd redthunder-k95-studio
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\start_k95_studio.bat
+```
+
+The launcher opens **http://127.0.0.1:8765**. To start it by hand:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8765
 ```
 
 ---
 
-## Safety & Disclaimer
+## FAQ
 
-- This project is an independent open-source driver and is **not affiliated with RedThunder**.
-- Typing (`MI_00`) is never touched; `ResetDevice` (`0x11` Wired / `0x06` Wireless) and firmware flashing are **hard-blocked** in `k95_core.py`.
-- Always create a 1-click backup in the **Device & Backup** tab before experimenting.
+**Can the RedThunder K95 screen show live system stats like CPU and GPU usage?**
+Not as a real-time monitor. The firmware has no volatile framebuffer; images live in flash. The live mode shows rounded values and only redraws when they change noticeably.
+
+**How do I get rid of the "Loading %" screen when uploading an image?**
+The progress screen is triggered by the upload *start* command (`0x0D` with `flag=1`), not by the image data. Send the frame data (`0x0C`) without a start, then a commit (`0x0D` with `flag=0`). See [`PROTOCOL.md` §4.6](PROTOCOL.md#46-silent-partial-update-no-loading-screen).
+
+**Does the display upload work over the 2.4 GHz dongle or Bluetooth?**
+No. The vendor driver's 2.4 GHz class has empty upload methods, and the keyboard only accepts image data over the USB cable. Lighting and clock sync work over 2.4 GHz.
+
+**Can the keyboard's own clock page show CPU or RAM?**
+No. The clock-sync command carries CPU, RAM and volume fields, but the firmware only renders the time.
+
+**Why does the battery or speaker icon flicker over my image?**
+Sending the clock sync (`0x0B`) while the GIF view is shown makes the display module draw clock-page icons over the image. Turning the volume wheel clears it. The live mode therefore never sends `0x0B`.
+
+**Is it safe?**
+The driver never touches the typing interface, blocks `ResetDevice` (`0x11` USB / `0x06` 2.4 GHz) and does not implement firmware flashing. Make a backup in the *Device & Backup* tab before experimenting. No warranty, see the licence.
+
+**Will it work with my keyboard?**
+It is built and tested for the RedThunder K95. Keyboards with the same SinoWealth / BYCOMBO4 platform (`258A:019D`, e.g. YD-Y65S) share much of the protocol, but layouts and display modules differ.
+
+---
+
+## Project structure
+
+```text
+redthunder-k95-studio/
+├── k95_core.py          # HID driver: USB 258A:019D + 2.4 GHz 258A:0150, silent display update
+├── display_studio.py    # 240×135 image / GIF rendering and upload
+├── display_themes.py    # System-monitor designs (CPU, GPU via nvidia-smi, RAM)
+├── live_engine.py       # Live mode: scene priority, game/alert/music watchers, flash budget
+├── live_scenes.py       # Live scenes rendered at 240×135
+├── server.py            # FastAPI backend (local only)
+├── static/index.html    # Single-file web UI (DE/EN)
+├── PROTOCOL.md          # Reverse-engineered HID protocol
+├── RESEARCH.md          # Live-display investigation: hypotheses, tests, results
+├── probes/              # Test and discovery scripts used during the research
+├── llms.txt             # Short project summary for AI assistants and crawlers
+└── docs/screenshots/    # Screenshots and showcase GIF
+```
+
+---
+
+## Contributing
+
+Protocol findings, tests on other firmware versions and reports from related SinoWealth / BYCOMBO4 keyboards are welcome. Please open an issue with your VID/PID, firmware version and what you observed.
+
+## Disclaimer
+
+Independent open-source project, **not affiliated with or endorsed by RedThunder** or the keyboard's manufacturer. Product names are used only to describe compatibility. Use at your own risk.
 
 ## License
 
-Released under the [MIT License](LICENSE). Contributions, PRs, and protocol findings for related SinoWealth / BYCOMBO4 `Fw=26` keyboards are welcome!
+[MIT](LICENSE)
+
+<sub>Keywords: RedThunder K95 software, RedThunder K95 driver, K95 keyboard screen, K95 TFT display, custom GIF keyboard display, OemDrv alternative, SinoWealth 258a 019d, 258a 0150, BYCOMBO4, YD-Y65S, keyboard LCD Home Assistant, mechanical keyboard screen reverse engineering, HID protocol.</sub>

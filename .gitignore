@@ -23,3 +23,8 @@ live_settings.json
 live_state.json
 live_last_frame.bin
 *.tmp
+
+# Personal device dumps and vendor files (never publish)
+backups/
+vendor/
+docs/reference/

@@ -1,6 +1,6 @@
-# RedThunder K95 — Reverse-Engineered HID Protocol (`PROTOCOL.md`)
+# RedThunder K95: Reverse-Engineered HID Protocol
 
-> Verified on real **RedThunder K95** hardware (Controller: SinoWealth / BYCOMBO4, `Fw=26`).
+> Command reference for the **RedThunder K95** keyboard (USB `258A:019D`, 2.4 GHz dongle `258A:0150`, SinoWealth / BYCOMBO4 controller, `Fw=26`), including the 240×135 TFT screen upload and the silent update without the `Loading %` screen. Verified on real hardware, firmware `0x3004`. Background and test history: [`RESEARCH.md`](RESEARCH.md).
 
 ## 1. Dual-Transport Architecture
 
@@ -66,14 +66,16 @@ Depending on the physical 3-way switch on the keyboard, the RedThunder K95 expos
 - Only the **clock** is shown by the firmware. `cpu_pct`, `ram_pct` and `vol_pct` are accepted but **never rendered** (tested 240 s with changing values, 2026-12-14). The "CPU"/"RAM" numbers on screen come from the uploaded GIF.
 
 ### 4.4 Other wired commands found in `OemDrv.exe` (2026-12-14)
-- `0x0E` — "Set light bar music data" (2.4 GHz: `0x8E`). LED music bar, **not** the screen.
+- `0x0E`: "Set light bar music data" in the vendor code (2.4 GHz: `0x8E`), meant for the LED music bar, **not** the screen. FW `0x3004` rejects it (§4.7).
 - Complete CDevG5KB write list: `0x03` keymap, `0x04` LED config, `0x05` macros, `0x06` SetGame, `0x08` live RGB, `0x0A` RGB table, `0x0B` SetScreenParam, `0x0C` page data, `0x0D` SetGIFParam, `0x0E` music bar, `0x11` Reset (**never send**). Reads: `0x83/0x84/0x85/0x86/0x8A`.
 - **There is no volatile framebuffer / live-screen command** in the vendor software.
 
 ### 4.5 `0x04` firmware rewrite rule
 - When the 128 B LED profile has `cfg[9] == 1` (per-key custom), the firmware stores `cfg[10] = 0x13` on write, whatever was sent.
 
-### 4.6 Silent partial update (no `Loading %` screen) — verified 2026-12-14
+### 4.6 Silent partial update (no Loading screen)
+Verified 2026-12-14.
+
 The `Loading %` screen is triggered **only by `0x0D` start (`flag=1`)**, not by the frame data.
 1. Send `0x0C` packets for `frame_idx = 0` **without** a preceding `0x0D` start. The module accepts them (ACK `09 0a 06 01 <pkt> ...`, the packet index is echoed; the first ACK after idle may be a stale one) in ~72 ms per packet and writes them to flash. The screen does not change yet.
 2. Send **only** `0x0D` commit (`flag=0`, `gif_idx 0`, `frame_num 1`, `delay 120`). ACK after ~90 ms; the GIF view **reloads immediately**, no `Loading %` screen.
@@ -94,7 +96,7 @@ The `Loading %` screen is triggered **only by `0x0D` start (`flag=1`)**, not by 
 - 2.4 GHz: in `OemDrv.exe` the `CDev3632` vtable slots for `SetGIFParam`/`AccessData_Page` (19/20) point to a 2-instruction stub. **No screen upload over 2.4 GHz**; only `0x0B` works there. Not probed on hardware (wireless command IDs differ, `0x06` = reset).
 
 ### 4.8 Main-MCU firmware 0x3004 vs 0x3003
-- Full flash read (see `vendor/firmware/`), compared with the YD-Y65S 0x3003 dump from `adam-ikari/y65s_cfw`.
+- Read-only flash dump via the ISP bootloader (not distributed), compared with the YD-Y65S 0x3003 dump from `adam-ikari/y65s_cfw`.
 - Same ISP bootloader (`0xF000–0xFFFF` identical). Application is a different build (addresses shifted, ~62 % byte similarity), USB descriptor bcdDevice `0x3004`.
 - **Record dispatcher identical** (K95 `0x671F`, jump table `0x674C`): accepts only `0x03..0x0D`, `0x07`/`0x09` ignored, **no `0x0E`**. Handlers for `0x04/0x08/0x0B/0x0C/0x0D` byte-identical apart from relocated addresses.
 - **Module command whitelist identical** (K95 `0xB321`): `0x52, 0x5E, 0x5F, 0x62, 0x63, 0x66, 0x67, 0x6A, 0x6B, 0x54, 0x56, 0x6E..0x75`.

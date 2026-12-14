@@ -62,3 +62,22 @@ Depending on the physical 3-way switch on the keyboard, the RedThunder K95 expos
 ### 4.3 `0x0B` — `SetScreenParam` (Silent Clock Sync, 14 Bytes)
 - Works silently on **both USB Wired and 2.4 GHz** with **zero** `Loading %` screen.
 - Payload (`<BBBHBBBBBB3x`): `vol_pct, cpu_pct, ram_pct, year, month, day, hour, minute, second, dow`.
+- Payload builder confirmed in `OemDrv.exe` (`0x468c30`): wired pads to 20 B, 2.4 GHz uses 15 B. `dow`: Sunday = 0.
+- Only the **clock** is shown by the firmware. `cpu_pct`, `ram_pct` and `vol_pct` are accepted but **never rendered** (tested 240 s with changing values, 2026-12-14). The "CPU"/"RAM" numbers on screen come from the uploaded GIF.
+
+### 4.4 Other wired commands found in `OemDrv.exe` (2026-12-14)
+- `0x0E` — "Set light bar music data" (2.4 GHz: `0x8E`). LED music bar, **not** the screen.
+- Complete CDevG5KB write list: `0x03` keymap, `0x04` LED config, `0x05` macros, `0x06` SetGame, `0x08` live RGB, `0x0A` RGB table, `0x0B` SetScreenParam, `0x0C` page data, `0x0D` SetGIFParam, `0x0E` music bar, `0x11` Reset (**never send**). Reads: `0x83/0x84/0x85/0x86/0x8A`.
+- **There is no volatile framebuffer / live-screen command** in the vendor software.
+
+### 4.5 `0x04` firmware rewrite rule
+- When the 128 B LED profile has `cfg[9] == 1` (per-key custom), the firmware stores `cfg[10] = 0x13` on write, whatever was sent.
+
+## 5. Two-Chip Architecture & ODM Display Module (tested, no live display)
+- Same USB ID as the YD-Y65S (`258a:019d`), researched in [adam-ikari/y65s_cfw](https://github.com/adam-ikari/y65s_cfw): the SinoWealth MCU only bridges; a separate module SoC renders the TFT. Records `0x0B/0x0C/0x0D` are forwarded as a 520 B block, `0x04` as module cmd `0x52` (128 B window).
+- The module speaks the ODM "driveall" protocol (`AA <cmd> <len> <addr_lo> <addr_hi> 00 <isLast> 00` + data). ODM cmd 52 `SET_TEMPORARY_COMMAND_DATA` carries TFT time (`5A 01 5A yy mm dd hh mi ss wd`) and system info (24 B: `[6]=5A`, `[12..20]` = CPU %, CPU °C, GPU %, GPU °C, temp, max, min, weather 0–23, humidity).
+- **Tested on the K95 (FW 0x3004), 2026-12-14:**
+  - ODM cmd 52 time packet inside a `0x0C` block: ACK `09 0a 06 01 18 ...`, display clock **freezes** (module waits for stream data). Recovered by switching Menu → GIF → Time. Time not applied.
+  - ODM system-info packet as the `0x04` 128 B window (with `5A A5` marker kept): ACK OK, **nothing on screen**. Profile restored byte-exact afterwards.
+- **Conclusion:** with the stock firmware there is no silent path to show PC telemetry. Only the clock (`0x0B`) is live; everything else needs a GIF upload (`0x0D`+`0x0C`, ~9 s, flash write).
+- Never send ODM 15 (factory reset), 79 (flash download) or 128–134 (OTA).

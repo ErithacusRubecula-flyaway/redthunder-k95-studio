@@ -75,11 +75,12 @@ Depending on the physical 3-way switch on the keyboard, the RedThunder K95 expos
 
 ### 4.6 Silent partial update (no `Loading %` screen) — verified 2026-12-14
 The `Loading %` screen is triggered **only by `0x0D` start (`flag=1`)**, not by the frame data.
-1. Send `0x0C` packets for `frame_idx = 0` **without** a preceding `0x0D` start. The module accepts them (ACK `09 0a 06 01 <pkt> ...`, the packet index is echoed one ACK late) in ~25–30 ms per packet and writes them to flash. The screen does not change yet.
+1. Send `0x0C` packets for `frame_idx = 0` **without** a preceding `0x0D` start. The module accepts them (ACK `09 0a 06 01 <pkt> ...`, the packet index is echoed; the first ACK after idle may be a stale one) in ~72 ms per packet and writes them to flash. The screen does not change yet.
 2. Send **only** `0x0D` commit (`flag=0`, `gif_idx 0`, `frame_num 1`, `delay 120`). ACK after ~90 ms; the GIF view **reloads immediately**, no `Loading %` screen.
 - **Flash erases in 4 KB sectors = 8 packets** (2048 px ≈ 8.5 rows). Writing fewer packets of a sector leaves the rest erased (white, `0xFFFF`). Always rewrite whole 8-packet groups (packets `8n..8n+7`; frame 0 starts on a sector boundary).
 - Without the commit, written data only appears after leaving and re-entering the GIF view.
-- Full frame (127 packets) ≈ 4 s silent; changed sectors only ≈ 0.3–1 s.
+- Full frame (127 packets) ≈ 9 s silent; one 8-packet sector ≈ 0.6 s; commit ≈ 91 ms (same with or without new data, no flicker when nothing changed).
+- Repeated 2× with 3 colour changes each (2026-12-14): reliable.
 - **Flash wear** limits the interval (typical NOR ≈ 100k erase cycles per sector): 1/min ≈ 2 months, 1/5 min ≈ 1 year, 1/10 min ≈ 2 years per sector. Skip updates when nothing changed.
 - Tested only on a 1-frame GIF in slot 0, FW 0x3004.
 

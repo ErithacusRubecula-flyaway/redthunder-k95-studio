@@ -6,6 +6,7 @@ Header (rows 0..33) and footer stay constant per scene; changing values sit in t
 middle band, so a value change rewrites only a few sectors instead of all 16.
 """
 import datetime
+import threading
 from typing import Dict, List, Optional, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
@@ -16,6 +17,15 @@ PANEL = (22, 26, 35)
 MUTED = (138, 148, 166)
 TEXT = (237, 241, 247)
 WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+WEEKDAYS_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+# Display language for all scene texts ("de" or "en"); set by the live engine under RENDER_LOCK.
+LANG = "de"
+RENDER_LOCK = threading.RLock()
+
+
+def tr(de: str, en: str) -> str:
+    return en if LANG == "en" else de
 
 _FONT_CACHE: Dict[Tuple[str, int], ImageFont.FreeTypeFont] = {}
 
@@ -135,7 +145,7 @@ def scene_monitor(stats: Dict, accent: str = "#e8d5b7", step: int = 10, stamp: O
     """Calm system monitor: values rounded to `step` %, so it only changes on real shifts."""
     acc = hex_rgb(accent)
     im, d = _canvas()
-    _header(d, "SYSTEM", acc, f"Stand {stamp or datetime.datetime.now().strftime('%H:%M')}")
+    _header(d, "SYSTEM", acc, f"{tr('Stand', 'as of')} {stamp or datetime.datetime.now().strftime('%H:%M')}")
     rows = [
         ("CPU", _bucket(stats.get("cpu_pct", 0), step), ""),
         ("GPU", _bucket(stats.get("gpu_pct", 0), step), f"{stats.get('gpu_temp', 0)}°" if stats.get("gpu_temp") else ""),
@@ -159,15 +169,15 @@ def scene_monitor(stats: Dict, accent: str = "#e8d5b7", step: int = 10, stamp: O
 def scene_game_start(name: str, started: datetime.datetime, accent: str = "#a78bfa") -> Image.Image:
     acc = hex_rgb(accent)
     im, d = _canvas()
-    _header(d, "GAME ON", acc, f"seit {started:%H:%M}")
+    _header(d, "GAME ON", acc, f"{tr('seit', 'since')} {started:%H:%M}")
     icon_pad(d, 10, 40, acc)
     f = _fit(d, name, W - 60, 24)
     d.text((50, 40), name, font=f, fill=TEXT)
     d.rounded_rectangle([10, 82, W - 10, 108], radius=8, fill=mix(BG, acc, 0.22))
-    msg = "BITTE NICHT STÖREN"
+    msg = tr("BITTE NICHT STÖREN", "PLEASE DO NOT DISTURB")
     fm = font(14, "bold")
     d.text(((W - d.textlength(msg, font=fm)) / 2, 86), msg, font=fm, fill=acc)
-    _footer(d, "Bilanz folgt nach dem Spiel")
+    _footer(d, tr("Bilanz folgt nach dem Spiel", "Summary after the game"))
     return im
 
 
@@ -175,12 +185,12 @@ def scene_game_summary(name: str, minutes: int, peak_gpu_temp: int, avg_gpu: int
                        ended: datetime.datetime, accent: str = "#a78bfa") -> Image.Image:
     acc = hex_rgb(accent)
     im, d = _canvas()
-    _header(d, "GG · SESSION", acc, f"Ende {ended:%H:%M}")
+    _header(d, "GG · SESSION", acc, f"{tr('Ende', 'ended')} {ended:%H:%M}")
     f = _fit(d, name, W - 20, 18)
     d.text((10, 26), name, font=f, fill=TEXT)
     h, m = divmod(max(0, minutes), 60)
     d.text((10, 52), f"{h}h {m:02d}m" if h else f"{m} min", font=font(30, "num"), fill=acc)
-    stats = [("GPU max", f"{peak_gpu_temp}°" if peak_gpu_temp else "–"), ("GPU Ø", f"{avg_gpu}%"), ("CPU max", f"{peak_cpu}%")]
+    stats = [("GPU max", f"{peak_gpu_temp}°" if peak_gpu_temp else "–"), (tr("GPU Ø", "GPU avg"), f"{avg_gpu}%"), ("CPU max", f"{peak_cpu}%")]
     x = 10
     for lab, val in stats:
         d.text((x, 96), lab, font=font(10), fill=MUTED)
@@ -192,21 +202,37 @@ def scene_game_summary(name: str, minutes: int, peak_gpu_temp: int, avg_gpu: int
 def scene_break(name: str, minutes: int, accent: str = "#f59e0b") -> Image.Image:
     acc = hex_rgb(accent)
     im, d = _canvas()
-    _header(d, "PAUSE?", acc, name[:18])
+    _header(d, tr("PAUSE?", "BREAK?"), acc, name[:18])
     h, m = divmod(minutes, 60)
     d.text((10, 34), f"{h}h {m:02d}m", font=font(38, "num"), fill=acc)
-    d.text((10, 82), "gespielt – kurz aufstehen,", font=font(14), fill=TEXT)
-    d.text((10, 100), "trinken, Augen entspannen.", font=font(14), fill=TEXT)
+    d.text((10, 82), tr("gespielt – kurz aufstehen,", "played – stand up,"), font=font(14), fill=TEXT)
+    d.text((10, 100), tr("trinken, Augen entspannen.", "drink, rest your eyes."), font=font(14), fill=TEXT)
     return im
 
 
 STATUS_PRESETS = [
-    {"id": "dnd", "label": "NICHT STÖREN", "sub": "Bitte später wiederkommen", "color": "#ef4444", "icon": "dot"},
-    {"id": "meeting", "label": "IM MEETING", "sub": "Kamera & Mikro an", "color": "#f59e0b", "icon": "bell"},
-    {"id": "gaming", "label": "ZOCKE GERADE", "sub": "Headset auf – Nachricht schreiben", "color": "#a78bfa", "icon": "pad"},
-    {"id": "focus", "label": "FOKUS", "sub": "Deep Work läuft", "color": "#38bdf8", "icon": "dot"},
-    {"id": "brb", "label": "GLEICH ZURÜCK", "sub": "Bin kurz weg", "color": "#22c55e", "icon": "dot"},
+    {"id": "dnd", "label": "NICHT STÖREN", "sub": "Bitte später wiederkommen", "color": "#ef4444", "icon": "dot",
+     "label_en": "DO NOT DISTURB", "sub_en": "Please come back later"},
+    {"id": "meeting", "label": "IM MEETING", "sub": "Kamera & Mikro an", "color": "#f59e0b", "icon": "bell",
+     "label_en": "IN A MEETING", "sub_en": "Camera & mic on"},
+    {"id": "gaming", "label": "ZOCKE GERADE", "sub": "Headset auf – Nachricht schreiben", "color": "#a78bfa", "icon": "pad",
+     "label_en": "GAMING", "sub_en": "Headset on – send a message"},
+    {"id": "focus", "label": "FOKUS", "sub": "Deep Work läuft", "color": "#38bdf8", "icon": "dot",
+     "label_en": "FOCUS", "sub_en": "Deep work in progress"},
+    {"id": "brb", "label": "GLEICH ZURÜCK", "sub": "Bin kurz weg", "color": "#22c55e", "icon": "dot",
+     "label_en": "BACK SOON", "sub_en": "Away for a moment"},
 ]
+
+
+def status_presets() -> list:
+    """Status presets with label/sub in the current LANG."""
+    out = []
+    for p in STATUS_PRESETS:
+        q = {k: v for k, v in p.items() if not k.endswith("_en")}
+        if LANG == "en":
+            q["label"], q["sub"] = p["label_en"], p["sub_en"]
+        out.append(q)
+    return out
 
 
 def scene_status(label: str, sub: str = "", color: str = "#ef4444", icon: str = "dot",
@@ -219,7 +245,7 @@ def scene_status(label: str, sub: str = "", color: str = "#ef4444", icon: str = 
     d.text((52, 18), "STATUS", font=font(12, "bold"), fill=acc)
     if since:
         f = font(11)
-        t = f"seit {since:%H:%M}"
+        t = f"{tr('seit', 'since')} {since:%H:%M}"
         d.text((W - 10 - d.textlength(t, font=f), 19), t, font=f, fill=MUTED)
     f = _fit(d, label, W - 32, 30)
     d.text((18, 52), label, font=f, fill=TEXT)
@@ -233,7 +259,7 @@ def scene_event(title: str, text: str = "", color: str = "#38bdf8", icon: str = 
                 at: Optional[datetime.datetime] = None, source: str = "") -> Image.Image:
     acc = hex_rgb(color)
     im, d = _canvas()
-    _header(d, (source or "MELDUNG").upper()[:18], acc, f"{(at or datetime.datetime.now()):%H:%M}")
+    _header(d, (source or tr("MELDUNG", "MESSAGE")).upper()[:18], acc, f"{(at or datetime.datetime.now()):%H:%M}")
     ICONS.get(icon, icon_bell)(d, 10, 36, acc)
     ft = _fit(d, title, W - 54, 22)
     d.text((44, 36), title, font=ft, fill=TEXT)
@@ -259,7 +285,7 @@ def scene_alert(title: str, value: str, hint: str = "", at: Optional[datetime.da
     red = (239, 68, 68)
     im, d = _canvas()
     d.rectangle([0, 0, W, H], fill=(38, 12, 14))
-    _header(d, "WARNUNG", red, f"{(at or datetime.datetime.now()):%H:%M}")
+    _header(d, tr("WARNUNG", "WARNING"), red, f"{(at or datetime.datetime.now()):%H:%M}")
     icon_warn(d, 10, 38, red)
     d.text((46, 34), title, font=_fit(d, title, W - 56, 20), fill=TEXT)
     d.text((46, 58), value, font=font(32, "num"), fill=red)
@@ -298,21 +324,22 @@ def scene_countdown(label: str, target: datetime.datetime, now: Optional[datetim
     acc = hex_rgb(accent)
     now = now or datetime.datetime.now()
     im, d = _canvas()
-    _header(d, "COUNTDOWN", acc, f"{WEEKDAYS[now.weekday()]} {now:%d.%m.}")
+    _header(d, "COUNTDOWN", acc, (f"{WEEKDAYS_EN[now.weekday()]} {now:%b %d}" if LANG == "en" else f"{WEEKDAYS[now.weekday()]} {now:%d.%m.}"))
     d.text((10, 28), _ellipsize(d, label.upper(), font(15, "bold"), W - 20), font=font(15, "bold"), fill=MUTED)
     d.text((10, 46), f"{target:%H:%M}", font=font(44, "num"), fill=TEXT)
     mins = int((target - now).total_seconds() // 60)
     if mins <= 0:
-        rest = "jetzt!"
+        rest = tr("jetzt!", "now!")
     else:
         r = int(round(mins / 30) * 30) or 30
         h, m = divmod(r, 60)
-        rest = f"noch ~{h} h {m:02d} min" if h else f"noch ~{m} min"
+        rest = (f"{tr('noch', '')} ~{h} h {m:02d} min" if h else f"{tr('noch', '')} ~{m} min").strip() + tr("", " left")
     d.text((10, 104), rest, font=font(15), fill=acc)
     return im
 
 
-def scene_idle(text: str = "K95 LIVE", sub: str = "wartet auf Ereignisse", accent: str = "#e8d5b7") -> Image.Image:
+def scene_idle(text: str = "K95 LIVE", sub: str = "", accent: str = "#e8d5b7") -> Image.Image:
+    sub = sub or tr("wartet auf Ereignisse", "waiting for events")
     acc = hex_rgb(accent)
     im, d = _canvas()
     d.rectangle([0, 0, W, 3], fill=acc)

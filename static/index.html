@@ -630,6 +630,9 @@ function getZonePayload() {
 function renderKeyboard() {
   const board = document.getElementById('kbBoard');
   board.innerHTML = '';
+  // the key picture needs the vendor KB.ini (installed stock software); hide the empty frame without it
+  board.parentElement.style.display = keys.length ? '' : 'none';
+  if (!keys.length) return;
   const maxX = Math.max(...keys.map(k => k.x + k.w)) + 16;
   const maxY = Math.max(...keys.map(k => k.y + k.h)) + 16;
   board.style.width = Math.round(maxX * SCALE) + 'px';
@@ -916,9 +919,204 @@ function applyLang(lang) {
     if (I18N[lang] && I18N[lang][k]) el.textContent = I18N[lang][k];
   });
   if (cachedStudioDesigns.length) renderStudioGallery();
+  document.documentElement.lang = lang;
+  if (lang === 'en') trNode(document.body); else trRestoreDE(document.body);
 }
-document.getElementById('langDE').addEventListener('click', () => applyLang('de'));
-document.getElementById('langEN').addEventListener('click', () => applyLang('en'));
+function switchLang(lang) {
+  applyLang(lang);
+  // texts on the keyboard follow the UI language
+  api('/api/live/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang }) }).catch(() => {});
+  if (livePreviewsLoaded) loadLivePreviews();
+  if (liveState) renderLiveCurl(liveState.settings.api_token);
+}
+document.getElementById('langDE').addEventListener('click', () => switchLang('de'));
+document.getElementById('langEN').addEventListener('click', () => switchLang('en'));
+
+// ---------- Full English translation (DE source text -> EN), also for texts the app or server inserts later ----------
+const EN = {
+  'USB-Kabel': 'USB cable', '2,4 GHz': '2.4 GHz', 'Verbinde…': 'Connecting…', 'Nicht verbunden': 'Not connected', 'Bereit': 'Ready',
+  '⚡ Live-Modus': '⚡ Live mode',
+  // Lighting
+  'Ruhige Licht-Designs (1 Klick → dauerhaft im Tastatur-Flash)': 'Calm lighting designs (1 click → stored in keyboard flash)',
+  'Bleibt auch über Bluetooth am anderen PC erhalten': 'Stays when you use Bluetooth on another PC',
+  'Warmweiß (Komplett)': 'Warm white (all keys)', 'Ruhiges, augenfreundliches Warmweiß auf allen Tasten': 'Calm, eye-friendly warm white on every key',
+  'Neutralweiß Hell': 'Neutral white, bright', 'Klares, helles Arbeitslicht im Dunkeln': 'Clear, bright working light in the dark',
+  'Fokus Hauptfeld': 'Focus main block', 'Nur Buchstaben & Zahlen in Warmweiß – Randzonen aus': 'Letters & numbers in warm white – outer zones off',
+  'Fokus + Sanfter Rand': 'Focus + soft edges', 'Hauptfeld hell Warmweiß, F-Reihe / Pfeile / Numpad sanft gedimmt': 'Main block bright warm white, F-row / arrows / numpad softly dimmed',
+  'Nachtmodus Gedimmt': 'Night mode, dimmed', 'Sehr sanftes, warmes Licht ohne Blenden': 'Very soft, warm light without glare',
+  'Beleuchtung Aus': 'Lighting off', 'Alle Tasten-LEDs ausschalten (maximaler Akku)': 'Turn off all key LEDs (maximum battery)',
+  'Zonen individuell anpassen': 'Adjust zones individually', 'Hauptfeld': 'Main block', 'Buchstaben, Zahlen, Modifier': 'Letters, numbers, modifiers',
+  'F-Reihe': 'F-row', 'Esc, F1–F12, Entf': 'Esc, F1–F12, Del', 'Pfeiltasten': 'Arrow keys', 'Ziffernblock rechts': 'Number pad on the right',
+  'Helligkeit': 'Brightness', '💾 Dauerhaft im Tastatur-Flash speichern': '💾 Save to keyboard flash',
+  'Meine eigenen Profile': 'My profiles', '+ Profil sichern': '+ Save profile', 'Noch keine eigenen Profile gespeichert.': 'No saved profiles yet.',
+  'Anwenden': 'Apply',
+  'Optional: Alle 18 Hersteller-Effekte einblenden (standardmäßig ausgeblendet)': 'Optional: show all 18 vendor effects (hidden by default)',
+  'Warmweiß': 'Warm white', 'Neutralweiß': 'Neutral white', 'Sanft Gedimmt': 'Softly dimmed', 'Bernstein': 'Amber', 'Eisweiß': 'Ice white',
+  'Warmweiß / Sand': 'Warm white / sand', 'Eisblau': 'Ice blue', 'Smaragd': 'Emerald', 'Purpur': 'Purple',
+  'Dauerlicht': 'Static', 'Atmen': 'Breathing', 'Regenbogen': 'Rainbow', 'Wegblitzen': 'Flash away', 'Regentropfen': 'Raindrops',
+  'Regenbogen-Rad': 'Rainbow wheel', 'Wellen-Leuchten': 'Ripple glow', 'Sternfunkeln': 'Starlight', 'Schatten-Ausblenden': 'Shadow fade',
+  'Retro-Schlange': 'Retro snake', 'Neon-Strom': 'Neon stream', 'Reaktion (Tippen)': 'Reactive (typing)', 'Sinus-Welle': 'Sine wave',
+  'Scanner': 'Scanner', 'Windmühle': 'Windmill', 'Bunter Wasserfall': 'Colour waterfall', 'Aufblühen': 'Bloom', 'Rotierender Sturm': 'Spinning storm',
+  'z. B. Abend Warmweiß': 'e.g. Evening warm white',
+  // Display
+  '0x0B • Zero Loading': '0x0B • no loading screen',
+  'Funktion': 'Feature', 'Loading-Screen?': 'Loading screen?',
+  '✅ Sofort': '✅ Instant', '✅ Aus Flash': '✅ From flash', '❌ Nein': '❌ No', '✅ Lautlos': '✅ Silent', '⏱️ Läuft lokal': '⏱️ Runs locally',
+  '✅ Einmal-Upload': '✅ One-time upload', '✅ Läuft aus Flash': '✅ Plays from flash', '⚠️ Nur 1× beim Upload': '⚠️ Only once, during upload',
+  'Ruhige, mehrschichtige Welle — einmal laden, läuft endlos auch kabellos.': 'Calm layered wave — upload once, loops forever, even wireless.',
+  'Sanft atmender Fokus-Lichtring mit feiner Minimal-Skala.': 'Softly breathing focus ring with a fine minimal scale.',
+  'Dezentes, ruhiges Sternenfeld mit Parallax-Bewegung.': 'Subtle, calm starfield with parallax motion.',
+  'Elegante, ruhige Studio-Balken mit weicher Wellenbewegung.': 'Elegant, calm studio bars with a soft wave motion.',
+  'Präziser dunkler Radar-Sweep mit feinen konzentrischen Ringen.': 'Precise dark radar sweep with fine concentric rings.',
+  'Sanft gleitendes Perspektiv-Raster unter ruhigem Horizont.': 'Gently gliding perspective grid under a calm horizon.',
+  'Dein eigener Titel & Untertitel gestochen scharf auf tiefem Schwarz.': 'Your own title & subtitle, crisp on deep black.',
+  'Ruhige Rahmen-Karte mit Fokus-Label und feiner Akzentlinie.': 'Calm framed card with a focus label and a fine accent line.',
+  'Zeitloses Schweizer-Typografie-Raster mit Akzentbalken.': 'Timeless Swiss typography grid with an accent bar.',
+  'Elegante statische Wellen-Grafik — maximale Ruhe am Schreibtisch.': 'Elegant static wave artwork — maximum calm on your desk.',
+  '3 Ebenen: Top-View → 16-Core CPU → Gaming-Zoom (automatisch bei Last!)': '3 levels: overview → 16-core CPU → gaming zoom (automatic under load)',
+  '3 Ebenen: Segment-HUD → 16-Core Spektrum → Große GPU/CPU-Kurven': '3 levels: segment HUD → 16-core spectrum → large GPU/CPU curves',
+  'Große Uhrzeit + breite glatte Balken für CPU & RAM': 'Large clock + wide smooth bars for CPU & RAM',
+  'Alle 16 CPU-Kerne einzeln als vertikale Balken + Uhrzeit': 'All 16 CPU cores as vertical bars + clock',
+  'Spielerische 16-Segment-Pegelbalken im Audiostudio-Look': 'Playful 16-segment level bars, audio-studio style',
+  'Vollbreiter Oszilloskop-Verlaufsgraph für CPU & RAM': 'Full-width oscilloscope history graph for CPU & RAM',
+  'Uhrzeit + Uptime + CPU + RAM (GB) + GPU-Temp': 'Clock + uptime + CPU + RAM (GB) + GPU temp',
+  'Riesige, ruhige Uhrzeit + Wochentag – null Technik-Ballast': 'Huge, calm clock + weekday – no tech clutter',
+  'Gestapelte Uhrzeit links + zwei hohe Füllsäulen rechts': 'Stacked clock on the left + two tall fill columns on the right',
+  'Schlanke Uhrzeit + volle 232px-Balken mit feinen Skalen-Ticks': 'Slim clock + full-width bars with fine scale ticks',
+  'Deep Work Fokus': 'Deep work focus', 'Ruhige Fokus-Ansicht mit 25-Min-Session-Balken & Uhrzeit': 'Calm focus view with a 25-min session bar & clock',
+  'Ästhetische Minimal-Grafik + Uhrzeit (ideal für 2,4 GHz & BT)': 'Minimal artwork + clock (ideal for 2.4 GHz & BT)',
+  '🖼️ Statisch • ~9s einmalig': '🖼️ Static • ~9 s once', '📊 Live-Snapshot • ~9s': '📊 Live snapshot • ~9 s', '📤 Live-Snapshot senden (~9s)': '📤 Send live snapshot (~9 s)',
+  'Studio Full-Bleed (Uhr + CPU + RAM)': 'Studio Full-Bleed (clock + CPU + RAM)', 'Gaming HUD (RTX GPU + Temp + CPU)': 'Gaming HUD (RTX GPU + temp + CPU)',
+  'Live Sparkline (CPU + RAM Verlauf)': 'Live Sparkline (CPU + RAM history)', 'alle 60 Sek.': 'every 60 s', 'alle 2 Min.': 'every 2 min', 'alle 5 Min.': 'every 5 min',
+  '▶ Optionalen Auto-Push starten': '▶ Start optional auto-push', 'Aus (empfohlen)': 'Off (recommended)',
+  'Max. 40 Frames • 240×135': 'Max. 40 frames • 240×135', 'Keine Datei gewählt': 'No file selected',
+  'Randlos füllen (Cover)': 'Fill (cover)', 'Komplett einpassen (Contain)': 'Fit (contain)', 'Max Frames:': 'Max frames:', 'Tempo (ms):': 'Speed (ms):',
+  '240×135 Vorschau': '240×135 preview', 'Titel': 'Title', 'Untertitel': 'Subtitle', 'Frames für Animationen': 'Frames for animations',
+  // Live mode
+  '⚡ Stiller Live-Modus': '⚡ Silent live mode', 'läuft': 'running', 'aus': 'off', 'startet…': 'starting…',
+  'Kein Sekunden-Live-Bild (das würde den Display-Flash verschleißen), sondern': 'No per-second live picture (that would wear out the display flash). Instead it is',
+  'ereignisgesteuert': 'event-driven',
+  ': Das Display wird nur neu beschrieben, wenn sich etwas Wichtiges ändert, und dann': ': the screen is only rewritten when something important changes, and then',
+  'ohne Ladebildschirm': 'without the loading screen',
+  'und nur in den geänderten 4-KB-Blöcken. Uhrzeit bleibt über die Zeitanzeige der Tastatur live.': 'and only in the changed 4 KB sectors. The keyboard\u2019s own clock view stays live.',
+  'Nur im': 'Only in', 'USB-Kabel-Modus': 'USB cable mode', '. Jedes Update schaltet das Display auf die': '. Every update switches the keyboard to the',
+  'GIF-Ansicht': 'GIF view',
+  '. Am besten die GIF-Ansicht eingestellt lassen. Falls Batterie- oder Lautsprechersymbol durchflackern: kurz am Rad drehen.': '. Keep the GIF view selected. If the battery or speaker icon flickers through, turn the volume wheel once.',
+  'Aktuelle Szene': 'Current scene', 'Updates heute': 'Updates today', 'Nächstes normales Update': 'Next regular update', 'Spiel': 'Game', 'Musik': 'Music',
+  'Warnungen': 'Warnings', 'keine': 'none', 'jetzt': 'now', '↻ Jetzt einmal aktualisieren': '↻ Update once now',
+  'Szenen & Prioritäten': 'Scenes & priorities', 'Meldung › Wächter › Spiel › Status › Musik › Countdown › Monitor': 'Message › Watchdog › Game › Status › Music › Countdown › Monitor',
+  'Ruhiger Monitor': 'Calm monitor', 'CPU/GPU/RAM gerundet, nur bei echten Sprüngen': 'CPU/GPU/RAM rounded, redrawn only on real changes',
+  'Game-Session': 'Game session', 'Erkennt Spiele automatisch: Start-Schild …': 'Detects games automatically: start sign …',
+  'Session-Bilanz': 'Session summary', '… und nach dem Spiel die Bilanz': '… and a summary after playing',
+  'Pausen-Erinnerung': 'Break reminder', 'Nach X Minuten Spielzeit': 'After N minutes of play', 'Pause': 'Break',
+  'Statusschild': 'Status sign', 'Nicht stören, Meeting … per Klick/Hotkey': 'Do not disturb, meeting … by click or hotkey',
+  'Externe Meldung': 'External message', 'Webhook von Home Assistant, Skripten, Stream Deck': 'Webhook from Home Assistant, scripts, Stream Deck',
+  'Wächter': 'Watchdog', 'Warnt bei GPU-Hitze, vollem RAM oder Laufwerk': 'Warns on GPU heat, full RAM or a full drive',
+  'Spotify-Titel bei Trackwechsel': 'Spotify title on track change', 'Zielzeit + Restzeit (30-Min-Schritte)': 'Target time + time left (30-min steps)',
+  'Meldung': 'Message', 'Warnung': 'Warning', 'Leerlauf': 'Idle',
+  '🪧 Statusschild': '🪧 Status sign', 'Zeigt anderen im Raum, was gerade los ist. Bleibt stehen, bis du es aufhebst.': 'Shows others in the room what is going on. Stays until you clear it.',
+  'NICHT STÖREN': 'DO NOT DISTURB', 'IM MEETING': 'IN A MEETING', 'ZOCKE GERADE': 'GAMING', 'FOKUS': 'FOCUS', 'GLEICH ZURÜCK': 'BACK SOON',
+  'Zeigen': 'Show', 'Aufheben': 'Clear', 'Globale Tastenkürzel:': 'Global hotkeys:', 'Strg+Alt+1…5': 'Ctrl+Alt+1…5', 'Status,': 'status,',
+  'Strg+Alt+0': 'Ctrl+Alt+0', 'aufheben': 'clears', 'Kein Status aktiv.': 'No status active.',
+  'Eigener Text, z. B. RAID BIS 22 UHR': 'Your own text, e.g. RAID UNTIL 10 PM',
+  '🔔 Externe Trigger': '🔔 External triggers',
+  'Andere Programme können Meldungen aufs Display schicken: Home Assistant, Stream Deck, Skripte, CI-Builds, Discord-Bots.': 'Other programs can send messages to the screen: Home Assistant, Stream Deck, scripts, CI builds, Discord bots.',
+  'wichtig': 'important', 'Test-Meldung senden': 'Send test message', 'Meldungen löschen': 'Clear messages', 'So rufst du es von außen auf': 'How to call it from outside',
+  'Text (optional)': 'Text (optional)', 'Waschmaschine fertig': 'Washing machine done', 'Programm Baumwolle 60° ist durch.': 'Cotton 60° programme has finished.',
+  '⚙️ Einstellungen': '⚙️ Settings', 'Mindestabstand': 'Minimum interval', 'Tageslimit Updates': 'Daily update cap', 'Monitor-Rundung': 'Monitor rounding',
+  'Meldungen & Wächter': 'Messages & watchdog', 'dürfen den Mindestabstand überspringen': 'may skip the minimum interval', 'Weitere Spiele (.exe)': 'Extra games (.exe)',
+  'z. B. javaw.exe, mygame.exe': 'e.g. javaw.exe, mygame.exe', 'Pause nach': 'Break after', 'Bilanz anzeigen': 'Show summary for',
+  'Warnung GPU ab': 'GPU warning from', 'Warnung RAM ab': 'RAM warning from', 'Warnung Laufwerk frei unter': 'Drive warning below free', 'Countdown': 'Countdown',
+  'Token für Trigger': 'Trigger token', 'leer = kein Token': 'empty = no token', 'Akzentfarbe': 'Accent colour', 'Einstellungen speichern': 'Save settings',
+  'Feierabend': 'Home time',
+  '🧮 Flash-Budget & Verlauf': '🧮 Flash budget & history',
+  'Schreibvorgänge je 4-KB-Block des Displays. Der Flash hält typischerweise 10.000–100.000 Löschungen pro Block aus (Chip unbekannt).': 'Writes per 4 KB sector of the display. Flash typically survives 10,000–100,000 erases per sector (chip unknown).',
+  'Hochrechnung: bei 10.000 Zyklen': 'Estimate: at 10,000 cycles', ', bei 100.000 Zyklen': ', at 100,000 cycles', 'noch keine Daten': 'no data yet', '> 50 Jahre': '> 50 years',
+  'Kein Status aktiv': 'No status active', 'STRG': 'CTRL', 'ENTF': 'DEL', 'EINFG': 'INS', 'POS1': 'HOME', 'ENDE': 'END', 'BILD↑': 'PGUP', 'BILD↓': 'PGDN', 'DRUCK': 'PRTSC',
+  'RedThunder K95 nicht erreichbar (weder 2,4 GHz noch Kabel aktiv).': 'RedThunder K95 not reachable (neither 2.4 GHz nor USB cable active).',
+  'Tageslimit erreicht – keine weiteren Display-Updates heute.': 'Daily cap reached – no more display updates today.',
+  // Device
+  'Verbindung & Hardware-Parameter': 'Connection & hardware parameters', 'Verbindung wählen': 'Connection', 'Auto': 'Auto', '2,4 GHz Dongle': '2.4 GHz dongle',
+  'Schlafzeit (Wireless)': 'Sleep timer (wireless)', '(0 = aus / Minuten-Stufe)': '(0 = off / minute step)', 'ms / Stufe': 'ms / step',
+  '💾 In Tastatur-Flash speichern': '💾 Save to keyboard flash', 'Sicherheit & Backups': 'Safety & backups',
+  'Firmware-Updates und Werksreset sind in dieser App hart blockiert, damit deine Tastatur niemals ausfallen kann.': 'Firmware updates and factory reset are hard-blocked in this app, so your keyboard cannot be bricked.',
+  '+ Aktuellen Zustand als Backup sichern': '+ Back up current state', '↺ Wiederherstellen': '↺ Restore',
+  // Toasts
+  'Fehler': 'Error', 'Bitte Profil-Namen eingeben': 'Please enter a profile name', 'Bitte einen Text eingeben': 'Please enter a text',
+  'Einstellungen gespeichert': 'Settings saved', 'Live-Modus aus': 'Live mode off', '⚡ Live-Modus an': '⚡ Live mode on', 'Meldungen gelöscht': 'Messages cleared',
+  'Status aufgehoben': 'Status cleared', 'Status gesetzt': 'Status set', 'Tastenkürzel aktiv': 'Hotkeys on', 'Tastenkürzel aus': 'Hotkeys off',
+  'Update angestoßen': 'Update triggered', 'Meldung gesendet': 'Message sent', '💾 Schlafzeit & Debounce gespeichert': '💾 Sleep timer & debounce saved',
+  '📤 Übertrage Bild/GIF einmalig ans Display…': '📤 Uploading image/GIF to the display…',
+};
+const EN_RX = [
+  [/^USB-Kabel • FW (.+)$/, 'USB cable • FW $1'], [/^2,4 GHz Wireless • FW (.+)$/, '2.4 GHz wireless • FW $1'],
+  [/^Hersteller-Modus #(\d+)$/, 'Vendor mode #$1'], [/^Hersteller-Modus aktiviert: (.*)$/, 'Vendor mode enabled: $1'],
+  [/^(\d+) Frames \(~(\d+)s einmalig\)$/, '$1 frames (~$2 s, once)'], [/^(\d+) Frames \(~(\d+)s, extra smooth\)$/, '$1 frames (~$2 s, extra smooth)'],
+  [/^✨ (\d+) Frames • ~(\d+)s einmalig$/, '✨ $1 frames • ~$2 s once'], [/^(\d+) Frame\(s\) • ~(\d+)s einmaliger Upload$/, '$1 frame(s) • ~$2 s one-time upload'],
+  [/^(\d+) Blöcke · (.+) s$/, '$1 sectors · $2 s'], [/^Block (\d+): (\d+)×$/, 'Sector $1: $2×'],
+  [/^Gesamt (\d+) Updates · meistgenutzter Block (\d+)× · Ø (.+)\/Tag$/, 'Total $1 updates · most-written sector $2× · avg $3/day'],
+  [/^([\d.]+) Jahre$/, '$1 years'], [/^Strg\+Alt\+(\d)$/, 'Ctrl+Alt+$1'], [/^Aktiv: (.*)$/, 'Active: $1'],
+  [/^(\d\d:\d\d)  (.+)$/, (m, a, b) => `${a}  ${EN[b] || b}`],
+  [/^(.+): (an|aus)$/, (m, a, b) => `${EN[a] || a}: ${b === 'an' ? 'on' : 'off'}`],
+  [/^(Fehler|Display-Fehler|Upload-Fehler|Vorschau-Fehler): (.*)$/, (m, a, b) => `${{ 'Fehler': 'Error', 'Display-Fehler': 'Display error', 'Upload-Fehler': 'Upload error', 'Vorschau-Fehler': 'Preview error' }[a]}: ${b}`],
+  [/^Profil gespeichert: (.*)$/, 'Profile saved: $1'], [/^Backup gesichert: (.*)$/, 'Backup saved: $1'], [/^Backup wiederhergestellt: (.*)$/, 'Backup restored: $1'],
+  [/^Verbindung fehlgeschlagen: (.*)$/, 'Connection failed: $1'], [/^Verbunden via USB-Kabel$/, 'Connected via USB cable'], [/^Verbunden via 2,4 GHz Wireless$/, 'Connected via 2.4 GHz wireless'],
+  [/^Design „(.*)“ gespeichert$/, 'Design “$1” saved'], [/^Profil „(.*)“ angewendet$/, 'Profile “$1” applied'],
+  [/^📤 (.*) \(~(\d+)s\)…$/, '📤 $1 (~$2 s)…'], [/^✅ (.*) aufs Display übertragen!$/, '✅ $1 sent to the display!'],
+  [/^✅ (.*) im Display-Flash gespeichert! Läuft ab jetzt ohne Loading\.$/, '✅ $1 stored in display flash! Plays without loading from now on.'],
+  [/^✅ (\d+) Frame\(s\) im Flash gespeichert! Läuft ab jetzt ohne Loading\.$/, '✅ $1 frame(s) stored in flash! Plays without loading from now on.'],
+  [/^🕒 Uhrzeit lautlos synchronisiert \((.*)\)$/, '🕒 Clock synced silently ($1)'], [/^(\d+) min$/, '$1 min'],
+];
+function trEN(s) {
+  const k = s.trim();
+  if (!k) return null;
+  if (EN[k] !== undefined) return s.replace(k, EN[k]);
+  for (const [rx, rep] of EN_RX) if (rx.test(k)) return s.replace(k, k.replace(rx, rep));
+  return null;
+}
+let trBusy = false;
+function trNode(root) {
+  if (curLang !== 'en') return;
+  trBusy = true;
+  const walk = (node) => {
+    if (node.nodeType === 3) {
+      const p = node.parentElement;
+      if (!p || p.closest('script,style,pre')) return;
+      const v = trEN(node.nodeValue);
+      if (v !== null && v !== node.nodeValue) { if (node._de === undefined) node._de = node.nodeValue; node.nodeValue = v; }
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    for (const a of ['placeholder', 'title']) {
+      const cur = node.getAttribute && node.getAttribute(a);
+      if (cur) { const v = trEN(cur); if (v !== null && v !== cur) { node['_de_' + a] = node['_de_' + a] ?? cur; node.setAttribute(a, v); } }
+    }
+    if (node.tagName === 'INPUT' && node.type === 'text' && node.value && document.activeElement !== node) {
+      const v = EN[node.value]; if (v) { node._de_value = node._de_value ?? node.value; node.value = v; }
+    }
+    node.childNodes.forEach(walk);
+  };
+  walk(root);
+  trBusy = false;
+}
+function trRestoreDE(root) {
+  const walk = (node) => {
+    if (node.nodeType === 3) { if (node._de !== undefined) { node.nodeValue = node._de; node._de = undefined; } return; }
+    if (node.nodeType !== 1) return;
+    for (const a of ['placeholder', 'title']) if (node['_de_' + a] !== undefined) { node.setAttribute(a, node['_de_' + a]); node['_de_' + a] = undefined; }
+    if (node._de_value !== undefined) { node.value = node._de_value; node._de_value = undefined; }
+    node.childNodes.forEach(walk);
+  };
+  walk(root);
+}
+new MutationObserver(muts => {
+  if (trBusy || curLang !== 'en') return;
+  for (const m of muts) {
+    if (m.type === 'characterData') trNode(m.target);
+    else m.addedNodes.forEach(n => trNode(n));
+  }
+}).observe(document.body, { childList: true, subtree: true, characterData: true });
+
 
 // ---------- Display Studio (Zero-Loading Hardware GIFs & Static Designs) ----------
 const DISP_ACCENTS = [
@@ -1281,7 +1479,7 @@ function renderLiveState(st) {
   set('lsInterval', s.min_interval_sec); set('lsCap', s.daily_cap); set('lsStep', s.monitor_step); set('lsBypass', s.event_bypass_interval);
   set('lsGames', s.game_extra_exes); set('lsBreak', s.break_after_min); set('lsSummary', s.game_summary_min);
   set('lsGpuT', s.alert_gpu_temp); set('lsRam', s.alert_ram_pct); set('lsDisk', s.alert_disk_free_pct);
-  set('lsCdLabel', s.countdown_label); set('lsCdTime', s.countdown_time); set('lsToken', s.api_token); set('lsAccent', s.accent);
+  set('lsCdLabel', (curLang === 'en' && EN[s.countdown_label]) || s.countdown_label); set('lsCdTime', s.countdown_time); set('lsToken', s.api_token); set('lsAccent', s.accent);
   set('liveHotkeys', s.hotkeys);
   // budget
   const mx = Math.max(1, ...b.sector_writes);
@@ -1323,24 +1521,22 @@ function renderLiveCurl(token) {
   const base = `${location.origin}/api/live/event`;
   const tk = token ? `&token=${encodeURIComponent(token)}` : '';
   document.getElementById('liveCurl').textContent =
-`# Einfacher Link (Stream Deck „Website öffnen“, Browser, curl):
-${base}?title=Pizza%20ist%20da&text=Bitte%20zur%20T%C3%BCr${tk}
+(curLang === 'en' ? `# Simple link (Stream Deck "Open website", browser, curl):\n${base}?title=Pizza%20is%20here&text=Please%20come%20to%20the%20door${tk}` : `# Einfacher Link (Stream Deck „Website öffnen“, Browser, curl):\n${base}?title=Pizza%20ist%20da&text=Bitte%20zur%20T%C3%BCr${tk}`) + `
 
 # PowerShell
 Invoke-RestMethod -Method Post -Uri ${base} -ContentType 'application/json' -Body (@{
-  title='Build fertig'; text='main ist grün'; color='#22c55e'; ttl_min=10; priority='normal'; source='CI'${token ? `; token='${token}'` : ''}
+  title='Build finished'; text='main is green'; color='#22c55e'; ttl_min=10; priority='normal'; source='CI'${token ? `; token='${token}'` : ''}
 } | ConvertTo-Json)
 
 # Home Assistant (rest_command in configuration.yaml)
 rest_command:
-  k95_meldung:
+  k95_message:
     url: "${base}"
     method: POST
     content_type: "application/json"
     payload: '{"title": "{{ title }}", "text": "{{ text }}", "source": "Home Assistant"${token ? `, "token": "${token}"` : ''}}'
 
-# Hinweis: Das Studio lauscht nur auf 127.0.0.1. Für Geräte im Netz
-# uvicorn mit --host 0.0.0.0 starten und einen Token setzen.`;
+` + (curLang === 'en' ? `# Note: the studio listens on 127.0.0.1 only. For devices on your network\n# start uvicorn with --host 0.0.0.0 and set a token.` : `# Hinweis: Das Studio lauscht nur auf 127.0.0.1. Für Geräte im Netz\n# uvicorn mit --host 0.0.0.0 starten und einen Token setzen.`);
 }
 
 async function liveCall(url, body, okMsg) {
@@ -1357,7 +1553,7 @@ async function refreshLive() {
 }
 
 async function loadLivePreviews() {
-  const d = await api('/api/live/previews');
+  const d = await api('/api/live/previews?lang=' + curLang);
   const grid = document.getElementById('liveScenes');
   grid.innerHTML = '';
   d.scenes.forEach(sc => {

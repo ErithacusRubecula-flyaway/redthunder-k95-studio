@@ -26,7 +26,7 @@
 - **Device:** RedThunder K95 with a 240×135 colour TFT screen and volume wheel. USB `VID 0x258A / PID 0x019D` (firmware `0x3004`), 2.4 GHz dongle `VID 0x258A / PID 0x0150`. SinoWealth MCU (BYCOMBO4 family, `Fw=26`) plus a separate display module, same USB ID as the YD-Y65S.
 - **What works:** calm lighting and 4 zones, image and GIF upload, clock sync, backup, and a **silent screen update without the "Loading %" screen** (found in this project).
 - **What does not work:** a real-time per-second display (flash wear), any image upload over the 2.4 GHz dongle or Bluetooth, CPU/RAM on the keyboard's own clock page.
-- **Stack:** Python 3.10+, FastAPI, Pillow, psutil, Windows HID; local web UI at `http://127.0.0.1:8765`.
+- **Stack:** Python 3.10+, FastAPI, Pillow, psutil, Windows HID; local web UI at `http://127.0.0.1:8765`, English and German.
 - **Status:** hobby and research project, MIT licence, not affiliated with RedThunder.
 
 ---
@@ -71,7 +71,10 @@ This is a **hobby and reverse-engineering project**. Lighting, image upload and 
 <img src="docs/screenshots/display-studio.png" alt="K95 Studio display designer uploading images and GIFs to the RedThunder K95 TFT screen" width="100%"/>
 
 ### Silent live mode
-<img src="docs/screenshots/live-mode.png" alt="K95 Studio live mode tab with scenes, status sign, external triggers and flash wear budget" width="100%"/>
+<img src="docs/screenshots/live-mode.png" alt="K95 Studio live mode tab with scene previews and priorities for the RedThunder K95 screen" width="100%"/>
+
+### Status sign, external triggers, settings and flash budget
+<img src="docs/screenshots/live-controls.png" alt="K95 Studio live mode controls: status sign with hotkeys, Home Assistant webhook trigger, settings and per-sector flash wear budget" width="100%"/>
 
 ### Live scenes as shown on the keyboard
 <img src="docs/screenshots/live-scenes.png" alt="RedThunder K95 live display scenes: system monitor, game session, session summary, break reminder, status sign, smart home message, warning, now playing, countdown" width="100%"/>
@@ -140,7 +143,7 @@ rest_command:
 
 The studio listens on `127.0.0.1` only. For devices on your network start it with `--host 0.0.0.0` and set a token in the live-mode settings.
 
-**Known quirks:** every update switches the keyboard to its GIF view. Keep the GIF view selected; if the battery or speaker icon of the clock page flickers through, turn the volume wheel once. The live-mode tab and scene texts are currently German.
+**Known quirks:** every update switches the keyboard to its GIF view. Keep the GIF view selected; if the battery or speaker icon of the clock page flickers through, turn the volume wheel once. The UI and the texts on the keyboard screen are available in English and German (switch with DE / EN).
 
 ---
 
@@ -156,7 +159,7 @@ python -m venv .venv
 .\start_k95_studio.bat
 ```
 
-The launcher opens **http://127.0.0.1:8765**. To start it by hand:
+The launcher opens **http://127.0.0.1:8765** (add `?lang=en` or use the EN button for English). The key picture on the lighting tab is drawn from the stock software's `KB.ini`; if the stock software is not installed, the picture is hidden (or point the environment variable `K95_KB_INI` at a copy). To start it by hand:
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8765
@@ -199,7 +202,7 @@ redthunder-k95-studio/
 ├── live_engine.py       # Live mode: scene priority, game/alert/music watchers, flash budget
 ├── live_scenes.py       # Live scenes rendered at 240×135
 ├── server.py            # FastAPI backend (local only)
-├── static/index.html    # Single-file web UI (DE/EN)
+├── static/index.html    # Single-file web UI (English / German)
 ├── PROTOCOL.md          # Reverse-engineered HID protocol
 ├── RESEARCH.md          # Live-display investigation: hypotheses, tests, results
 ├── probes/              # Test and discovery scripts used during the research

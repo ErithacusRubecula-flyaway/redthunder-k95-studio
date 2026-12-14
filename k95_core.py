@@ -190,6 +190,10 @@ class K95Core:
         self.transport: Optional[str] = None  # "wireless" or "wired"
         self.fw_version: int = 0
         self.keys = parse_kb_layout()
+        if not self.keys:
+            # optional local copy of the vendor KB.ini (not part of the repo)
+            alt = os.environ.get("K95_KB_INI") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor", "RedThunder_K95", "Dev", "kb", "K95", "KB.ini")
+            self.keys = parse_kb_layout(alt)
 
     def close(self):
         with self._lock:

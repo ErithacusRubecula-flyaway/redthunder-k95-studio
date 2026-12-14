@@ -662,8 +662,8 @@ def api_live_settings(patch: Dict):
 
 
 @app.get("/api/live/previews")
-def api_live_previews():
-    return {"scenes": [{"id": i, "name": n, "desc": d, "preview": _png_data_url(im)} for i, n, d, im in live.previews()]}
+def api_live_previews(lang: str = ""):
+    return {"scenes": [{"id": i, "name": n, "desc": d, "preview": _png_data_url(im)} for i, n, d, im in live.previews(lang or None)]}
 
 
 @app.post("/api/live/status")

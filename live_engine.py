@@ -31,6 +31,7 @@ FRAME_FILE = os.path.join(BASE_DIR, "live_last_frame.bin")
 DEFAULT_SETTINGS = {
     "enabled": False,
     "accent": "#e8d5b7",
+    "lang": "de",  # language of the texts shown on the keyboard (de/en)
     "min_interval_sec": 300,      # normal changes at most every 5 min
     "daily_cap": 120,             # hard cap of display writes per day
     "event_bypass_interval": True,  # external events / alerts / manual status ignore the interval (not the cap)
@@ -240,11 +241,11 @@ class LiveEngine:
         if idx == 0:
             self.clear_status()
         elif 1 <= idx <= len(S.STATUS_PRESETS):
-            self.set_status(preset=S.STATUS_PRESETS[idx - 1]["id"])
+            self.set_status(preset=S.status_presets()[idx - 1]["id"])
 
     # ----- inputs (API) -----
     def set_status(self, preset: Optional[str] = None, label: str = "", sub: str = "", color: str = "", icon: str = "dot"):
-        p = next((x for x in S.STATUS_PRESETS if x["id"] == preset), None)
+        p = next((x for x in S.status_presets() if x["id"] == preset), None)
         self.status = {
             "label": label or (p["label"] if p else "STATUS"),
             "sub": sub if (sub or not p) else p["sub"],
@@ -265,7 +266,7 @@ class LiveEngine:
                   ttl_min: Optional[float] = None, priority: str = "normal", source: str = "") -> Dict:
         ev = {
             "id": uuid.uuid4().hex[:8],
-            "title": title[:60] or "Meldung",
+            "title": title[:60] or S.tr("Meldung", "Message"),
             "text": text[:200],
             "color": color or "#38bdf8",
             "icon": icon if icon in S.ICONS else "bell",
@@ -354,13 +355,13 @@ class LiveEngine:
             return
         s = self.settings
         checks = {
-            "gpu_temp": (stats.get("gpu_temp", 0), s["alert_gpu_temp"], "GPU-Temperatur", "{}°C", "Lüfter / Last prüfen"),
-            "ram": (stats.get("ram_pct", 0), s["alert_ram_pct"], "Arbeitsspeicher", "{}%", "Programme schließen"),
+            "gpu_temp": (stats.get("gpu_temp", 0), s["alert_gpu_temp"], S.tr("GPU-Temperatur", "GPU temperature"), "{}°C", S.tr("Lüfter / Last prüfen", "Check fans / load")),
+            "ram": (stats.get("ram_pct", 0), s["alert_ram_pct"], S.tr("Arbeitsspeicher", "Memory"), "{}%", S.tr("Programme schließen", "Close some programs")),
         }
         try:
             du = psutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\")
             free = int(100 - du.percent)
-            checks["disk"] = (100 - free, 100 - s["alert_disk_free_pct"], "Laufwerk C: fast voll", "{}% belegt", f"nur noch {free}% frei")
+            checks["disk"] = (100 - free, 100 - s["alert_disk_free_pct"], S.tr("Laufwerk C: fast voll", "Drive C: almost full"), S.tr("{}% belegt", "{}% used"), S.tr(f"nur noch {free}% frei", f"only {free}% free"))
         except Exception:
             pass
         for key, (val, limit, title, fmt, hint) in checks.items():
@@ -456,7 +457,8 @@ class LiveEngine:
         if len(hist) >= 2:
             t0 = datetime.datetime.fromisoformat(hist[0][0])
             t1 = datetime.datetime.fromisoformat(hist[-1][0])
-            days = max((t1 - t0).total_seconds() / 86400, 1 / 24)
+            # at least one day, so a burst of test updates is not extrapolated to a whole day
+            days = max((t1 - t0).total_seconds() / 86400, 1.0)
             rate = len(hist) / days
         mx = max(sw) if sw else 0
 
@@ -499,13 +501,17 @@ class LiveEngine:
                 self.last_clock_sync = time.time()
             except Exception:
                 pass
-        scene, sig, render, urgent = self._choose(stats)
+        lang = self.settings.get("lang", "de")
+        with S.RENDER_LOCK:
+            S.LANG = lang
+            scene, sig, render, urgent = self._choose(stats)
+        sig = (sig, lang)
         force = self.pending_reason == "force"
         if sig == self.last_sig and not force:
             return
         self._roll_day()
         if self.state["writes_today"] >= self.settings["daily_cap"]:
-            self.last_error = "Tageslimit erreicht – keine weiteren Display-Updates heute."
+            self.last_error = S.tr("Tageslimit erreicht – keine weiteren Display-Updates heute.", "Daily cap reached – no more display updates today.")
             return
         wait = self.last_push_ts + self.settings["min_interval_sec"] - time.time()
         bypass = force or (urgent and self.settings["event_bypass_interval"])
@@ -513,7 +519,9 @@ class LiveEngine:
             return
         if self.upload_state.get("uploading"):
             return
-        img = render()
+        with S.RENDER_LOCK:
+            S.LANG = lang
+            img = render()
         self.upload_state["uploading"] = True
         try:
             res = self.core.silent_update_frame(img, self.last_raw)
@@ -553,10 +561,16 @@ class LiveEngine:
             "music": {"artist": self.music["artist"], "title": self.music["title"]} if self.music else None,
             "alerts": [{"title": a["title"], "value": a["value"]} for a in self.alerts.values()],
             "events": [{"id": e["id"], "title": e["title"], "until": datetime.datetime.fromtimestamp(e["until"]).strftime("%H:%M")} for e in self.events],
-            "status_presets": S.STATUS_PRESETS,
+            "status_presets": S.status_presets(),
         }
 
-    def previews(self) -> List[Dict]:
+    def previews(self, lang: Optional[str] = None) -> List[Dict]:
+        with S.RENDER_LOCK:
+            S.LANG = lang if lang in ("de", "en") else self.settings.get("lang", "de")
+            return self._previews()
+
+    def _previews(self) -> List[Dict]:
+        tr = S.tr
         st = self.last_stats or self.telemetry.sample()
         now = datetime.datetime.now()
         acc = self.settings["accent"]
@@ -568,13 +582,13 @@ class LiveEngine:
         except Exception:
             target = now + datetime.timedelta(hours=2)
         return [
-            ("monitor", "Ruhiger Monitor", "CPU/GPU/RAM gerundet, nur bei echten Sprüngen", S.scene_monitor(st, acc, int(self.settings["monitor_step"]))),
-            ("game", "Game-Session", "Erkennt Spiele automatisch: Start-Schild …", S.scene_game_start("Cyberpunk 2077", now - datetime.timedelta(minutes=42))),
-            ("summary", "Session-Bilanz", "… und nach dem Spiel die Bilanz", S.scene_game_summary("Cyberpunk 2077", 107, 76, 81, 64, now)),
-            ("break", "Pausen-Erinnerung", "Nach X Minuten Spielzeit", S.scene_break("Cyberpunk 2077", 120)),
-            ("status", "Statusschild", "Nicht stören, Meeting … per Klick/Hotkey", S.scene_status("NICHT STÖREN", "Bitte später wiederkommen", "#ef4444", "dot", now)),
-            ("event", "Externe Meldung", "Webhook von Home Assistant, Skripten, Stream Deck", S.scene_event("Waschmaschine fertig", "Programm Baumwolle 60° ist durch.", "#38bdf8", "bell", now, "Home Assistant")),
-            ("alert", "Wächter", "Warnt bei GPU-Hitze, vollem RAM oder Laufwerk", S.scene_alert("GPU-Temperatur", "88°C", "Lüfter / Last prüfen", now)),
-            ("music", "Now Playing", "Spotify-Titel bei Trackwechsel", S.scene_music("Daft Punk", "Harder, Better, Faster, Stronger", at=now)),
-            ("countdown", "Countdown", "Zielzeit + Restzeit (30-Min-Schritte)", S.scene_countdown(self.settings["countdown_label"], target, now, acc)),
+            ("monitor", tr("Ruhiger Monitor", "Calm monitor"), tr("CPU/GPU/RAM gerundet, nur bei echten Sprüngen", "CPU/GPU/RAM rounded, redrawn only on real changes"), S.scene_monitor(st, acc, int(self.settings["monitor_step"]))),
+            ("game", tr("Game-Session", "Game session"), tr("Erkennt Spiele automatisch: Start-Schild …", "Detects games automatically: start sign …"), S.scene_game_start("Cyberpunk 2077", now - datetime.timedelta(minutes=42))),
+            ("summary", tr("Session-Bilanz", "Session summary"), tr("… und nach dem Spiel die Bilanz", "… and a summary after playing"), S.scene_game_summary("Cyberpunk 2077", 107, 76, 81, 64, now)),
+            ("break", tr("Pausen-Erinnerung", "Break reminder"), tr("Nach X Minuten Spielzeit", "After N minutes of play"), S.scene_break("Cyberpunk 2077", 120)),
+            ("status", tr("Statusschild", "Status sign"), tr("Nicht stören, Meeting … per Klick/Hotkey", "Do not disturb, meeting … by click or hotkey"), S.scene_status(tr("NICHT STÖREN", "DO NOT DISTURB"), tr("Bitte später wiederkommen", "Please come back later"), "#ef4444", "dot", now)),
+            ("event", tr("Externe Meldung", "External message"), tr("Webhook von Home Assistant, Skripten, Stream Deck", "Webhook from Home Assistant, scripts, Stream Deck"), S.scene_event(tr("Waschmaschine fertig", "Washing machine done"), tr("Programm Baumwolle 60° ist durch.", "Cotton 60° programme has finished."), "#38bdf8", "bell", now, "Home Assistant")),
+            ("alert", tr("Wächter", "Watchdog"), tr("Warnt bei GPU-Hitze, vollem RAM oder Laufwerk", "Warns on GPU heat, full RAM or a full drive"), S.scene_alert(tr("GPU-Temperatur", "GPU temperature"), "88°C", tr("Lüfter / Last prüfen", "Check fans / load"), now)),
+            ("music", "Now Playing", tr("Spotify-Titel bei Trackwechsel", "Spotify title on track change"), S.scene_music("Daft Punk", "Harder, Better, Faster, Stronger", at=now)),
+            ("countdown", "Countdown", tr("Zielzeit + Restzeit (30-Min-Schritte)", "Target time + time left (30-min steps)"), S.scene_countdown(tr("Feierabend", "Home time") if self.settings["countdown_label"] == "Feierabend" else self.settings["countdown_label"], target, now, acc)),
         ]
